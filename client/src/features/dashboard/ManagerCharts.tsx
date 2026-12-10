@@ -9,11 +9,11 @@ const STATUS_DONUT_COLOR: Record<RequestStatus, { strokeClass: string; dotClass:
   COMPLETED: { strokeClass: 'stroke-emerald-600', dotClass: 'bg-emerald-600' },
   CLOSED: { strokeClass: 'stroke-emerald-500', dotClass: 'bg-emerald-500' },
   APPROVED: { strokeClass: 'stroke-emerald-700', dotClass: 'bg-emerald-700' },
-  IN_PROGRESS: { strokeClass: 'stroke-primary', dotClass: 'bg-primary' },
-  SUBMITTED: { strokeClass: 'stroke-primary/70', dotClass: 'bg-primary/70' },
+  IN_PROGRESS: { strokeClass: 'stroke-sky-500', dotClass: 'bg-sky-500' },
+  SUBMITTED: { strokeClass: 'stroke-mnu-navy', dotClass: 'bg-mnu-navy' },
   UNDER_REVIEW: { strokeClass: 'stroke-amber-600', dotClass: 'bg-amber-600' },
-  REOPENED: { strokeClass: 'stroke-amber-500', dotClass: 'bg-amber-500' },
-  REJECTED: { strokeClass: 'stroke-destructive', dotClass: 'bg-destructive' },
+  REOPENED: { strokeClass: 'stroke-violet-500', dotClass: 'bg-violet-500' },
+  REJECTED: { strokeClass: 'stroke-rose-500', dotClass: 'bg-rose-500' },
 };
 
 const DONUT_RADIUS = 15.91549430918954;
@@ -62,7 +62,7 @@ function RequestsStatusDonutCard({ metrics }: { metrics: ManagerMetrics }) {
     (metrics.requestsByStatus.COMPLETED ?? 0) + (metrics.requestsByStatus.CLOSED ?? 0);
 
   return (
-    <div className="flex min-w-0 flex-col justify-between rounded-xl border border-border/80 bg-card p-6 shadow-xs">
+    <div className="flex min-w-0 flex-col justify-between rounded-3xl border border-border/70 bg-card p-6 shadow-card">
       <div>
         <h3 className="text-base font-semibold tracking-[-0.01em] text-foreground">
           {t('dashboard.requestsByStatusTitle')}
@@ -191,7 +191,7 @@ function TechnicianWorkloadCard({
   );
 
   return (
-    <div className="flex min-w-0 flex-col justify-between rounded-xl border border-border/80 bg-card p-6 shadow-xs">
+    <div className="flex min-w-0 flex-col justify-between rounded-3xl border border-border/70 bg-card p-6 shadow-card">
       <div>
         <h3 className="text-base font-semibold tracking-[-0.01em] text-foreground">
           {t('dashboard.technicianWorkload')}
@@ -229,7 +229,7 @@ function TechnicianWorkloadCard({
                   <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-secondary">
                     {activeWidth > 0 ? (
                       <div
-                        className="h-full bg-primary transition-[width] duration-200"
+                        className="h-full bg-sky-500 transition-[width] duration-200"
                         style={{ width: `${activeWidth}%` }}
                       />
                     ) : null}

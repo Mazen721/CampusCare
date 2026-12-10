@@ -51,7 +51,7 @@ export function PortalLedgerCard({
   children,
 }: PortalLedgerCardProps) {
   return (
-    <Card className="flex min-w-0 flex-col rounded-xl border-border bg-card shadow-none">
+    <Card className="flex min-w-0 flex-col rounded-3xl border-border/70 bg-card shadow-card">
       <CardHeader className="flex-row items-start justify-between gap-3 space-y-0 pb-3">
         <div className="min-w-0">
           <h2 className="flex items-center gap-2 text-base font-semibold leading-snug tracking-[-0.01em] text-foreground">

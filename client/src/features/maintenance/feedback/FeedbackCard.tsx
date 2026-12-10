@@ -29,7 +29,6 @@ export function FeedbackCard({ request, isOwner }: FeedbackCardProps) {
   const isManager = user?.role === 'MAINTENANCE_MANAGER' || user?.role === 'SUPER_ADMIN';
   const canViewFeedback = isOwner || isManager;
 
-  // Check if feedback already exists for this user / request
   const { data: feedbackData, isLoading } = useQuery({
     queryKey: ['feedback', { maintenanceRequestId: request.id }],
     queryFn: () => feedbackApi.list({ maintenanceRequestId: request.id, limit: 1 }),
@@ -63,7 +62,6 @@ export function FeedbackCard({ request, isOwner }: FeedbackCardProps) {
     return null;
   }
 
-  // If already submitted, display the feedback
   if (existingFeedback) {
     return (
       <Card className="border-emerald-500/30 bg-emerald-500/5">
@@ -107,7 +105,6 @@ export function FeedbackCard({ request, isOwner }: FeedbackCardProps) {
     );
   }
 
-  // If not owner, don't show the submission form
   if (!isOwner) {
     return null;
   }

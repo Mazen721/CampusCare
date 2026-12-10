@@ -3,13 +3,6 @@ import type { MaintenanceCategory, Priority } from '@/types/meta';
 export const RECURRENCE_TYPES = ['DAILY', 'WEEKLY', 'MONTHLY', 'CUSTOM_DAYS'] as const;
 export type RecurrenceType = (typeof RECURRENCE_TYPES)[number];
 
-export const RECURRENCE_LABELS: Record<RecurrenceType, string> = {
-  DAILY: 'Every day',
-  WEEKLY: 'Every week',
-  MONTHLY: 'Every month',
-  CUSTOM_DAYS: 'Custom interval',
-};
-
 export interface PreventivePlanRecord {
   id: string;
   title: string;

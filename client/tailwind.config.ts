@@ -50,6 +50,14 @@ export default {
           DEFAULT: 'hsl(var(--card))',
           foreground: 'hsl(var(--card-foreground))',
         },
+        mnu: {
+          navy: 'hsl(var(--mnu-navy))',
+          'navy-hover': 'hsl(var(--mnu-navy-hover))',
+          'navy-active': 'hsl(var(--mnu-navy-active))',
+          gold: 'hsl(var(--mnu-gold))',
+          'gold-ink': 'hsl(var(--mnu-gold-ink))',
+          'gold-tint': 'hsl(var(--mnu-gold-tint))',
+        },
         sidebar: {
           DEFAULT: 'hsl(var(--sidebar))',
           foreground: 'hsl(var(--sidebar-foreground))',
@@ -59,8 +67,8 @@ export default {
         },
       },
       fontFamily: {
-        sans: ['Inter', '"IBM Plex Sans Arabic"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        display: ['"Instrument Serif"', 'Georgia', 'serif'],
+        sans: ['Cairo', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        display: ['Cairo', 'ui-sans-serif', 'system-ui', 'sans-serif'],
       },
       borderRadius: {
         lg: 'var(--radius)',
@@ -69,7 +77,12 @@ export default {
       },
       boxShadow: {
         xs: '0 1px 2px 0 rgb(4 21 62 / 0.05)',
-        panel: '0 1px 2px rgba(23, 33, 28, 0.04), 0 8px 24px -16px rgba(23, 33, 28, 0.18)',
+        panel: '0 1px 2px rgb(4 21 62 / 0.04), 0 8px 24px -16px rgb(4 21 62 / 0.18)',
+        card: '0 1px 2px rgb(4 21 62 / 0.05), 0 16px 36px -20px rgb(4 21 62 / 0.25)',
+        hero: '0 24px 48px -24px rgb(4 21 62 / 0.45)',
+        float: '0 10px 30px -12px rgb(8 28 58 / 0.18)',
+        item: '0 4px 18px -6px rgb(8 28 58 / 0.12)',
+        dock: '0 18px 36px rgb(4 20 59 / 0.4)',
       },
       keyframes: {
         'fade-in': {

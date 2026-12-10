@@ -56,13 +56,9 @@ function ExecutivePulseStrip({
 }) {
   const { t } = useTranslation();
 
-  if (scope === 'admin' && stats.users && stats.maintenance && stats.lostFound) {
-    const { users, maintenance, lostFound } = stats;
+  if (scope === 'admin' && stats.users && stats.maintenance) {
+    const { users, maintenance } = stats;
     const duePlansCount = maintenance.duePreventivePlans?.length ?? 0;
-    const pendingTriageCount =
-      lostFound.pendingMatchesCount +
-      lostFound.pendingClaimsCount +
-      lostFound.claimsAwaitingHandover;
 
     return (
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -92,15 +88,10 @@ function ExecutivePulseStrip({
           tone={duePlansCount > 0 ? 'gold' : 'emerald'}
         />
         <PulseTile
-          label={t('ai.pendingMatchesClaims')}
-          value={pendingTriageCount}
-          note={t('ai.matchesAndClaimsSplit', {
-            matches: formatNumber(lostFound.pendingMatchesCount),
-            claims: formatNumber(
-              lostFound.pendingClaimsCount + lostFound.claimsAwaitingHandover,
-            ),
-          })}
-          tone={pendingTriageCount > 0 ? 'gold' : 'emerald'}
+          label={t('ai.activeWorkOrders')}
+          value={maintenance.activeWorkOrders}
+          note={t('dashboard.adminWorkOrdersIssuedLabel')}
+          tone="emerald"
         />
       </div>
     );
@@ -187,12 +178,7 @@ export function InsightsPanel({
   const errorMessage = insightsQuery.error ? getErrorMessage(insightsQuery.error) : null;
 
   return (
-    <Card className="relative overflow-hidden rounded-xl border-border/80 bg-card shadow-xs">
-      <span
-        aria-hidden="true"
-        className="absolute inset-x-0 top-0 h-[3px] bg-[hsl(var(--mnu-gold))]"
-      />
-
+    <Card className="relative overflow-hidden rounded-3xl border-border/70 bg-card shadow-card">
       <CardHeader className="gap-4 border-b border-border/75 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-start gap-3">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-500/[0.12] text-amber-800">

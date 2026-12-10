@@ -20,12 +20,10 @@ let User: (typeof import('../../src/modules/auth/user.model'))['User'];
 let Location: (typeof import('../../src/modules/locations/location.model'))['Location'];
 let WorkOrder: typeof WorkOrderModel;
 let ServiceFeedback: (typeof import('../../src/modules/maintenance/feedback/serviceFeedback.model'))['ServiceFeedback'];
-let ItemMatch: (typeof import('../../src/modules/lost-found/matches/itemMatch.model'))['ItemMatch'];
 let nextNumber: (typeof import('../../src/shared/services/counter.service'))['nextNumber'];
 let authenticate: (typeof import('../../src/shared/middleware/authenticate'))['authenticate'];
 let authorizeRoles: (typeof import('../../src/shared/middleware/authorizeRoles'))['authorizeRoles'];
 let errorHandler: (typeof import('../../src/shared/middleware/errorHandler'))['errorHandler'];
-let ROLES: (typeof import('../../src/config/constants'))['ROLES'];
 let DEMO_ACCOUNTS: (typeof import('../../src/config/constants'))['DEMO_ACCOUNTS'];
 
 const tokens = new Map<string, string>();
@@ -53,12 +51,11 @@ beforeAll(async () => {
   ({ ServiceFeedback } = await import(
     '../../src/modules/maintenance/feedback/serviceFeedback.model'
   ));
-  ({ ItemMatch } = await import('../../src/modules/lost-found/matches/itemMatch.model'));
   ({ nextNumber } = await import('../../src/shared/services/counter.service'));
   ({ authenticate } = await import('../../src/shared/middleware/authenticate'));
   ({ authorizeRoles } = await import('../../src/shared/middleware/authorizeRoles'));
   ({ errorHandler } = await import('../../src/shared/middleware/errorHandler'));
-  ({ ROLES, DEMO_ACCOUNTS } = await import('../../src/config/constants'));
+  ({ DEMO_ACCOUNTS } = await import('../../src/config/constants'));
   ({ app } = await import('../../src/app'));
 
   await seedDatabase({ silent: true });
@@ -76,28 +73,33 @@ function login(email: string, password: string) {
 }
 
 describe('Day 1 seed data and indexes', () => {
-  it('creates the 13 collections with all required unique indexes', async () => {
+  it('creates the 10 collections with all required unique indexes', async () => {
     const db = mongoose.connection.db;
     expect(db).toBeDefined();
 
     const collections = (await db!.listCollections().toArray()).map((item) => item.name);
+    // Spec 002: seed creates the 10 maintenance collections only (SC-006).
     expect(collections).toEqual(
       expect.arrayContaining([
-        'counters',
-        'users',
-        'locations',
-        'maintenancerequests',
-        'workorders',
-        'preventiveplans',
-        'servicefeedbacks',
-        'lostfounditems',
-        'itemmatches',
-        'claimrequests',
-        'notifications',
         'activitylogs',
         'aiinsightcaches',
+        'counters',
+        'locations',
+        'maintenancerequests',
+        'notifications',
+        'preventiveplans',
+        'servicefeedbacks',
+        'users',
+        'workorders',
       ]),
     );
+    // zero-trace-allow:start (absence assertion / FR-015 label only)
+    for (const removed of ['lostfounditems', 'itemmatches', 'claimrequests']) {
+      if (collections.includes(removed)) {
+        expect(await db!.collection(removed).countDocuments({})).toBe(0);
+    // zero-trace-allow:end (absence assertion / FR-015 label only)
+      }
+    }
 
     const userIndexes = await User.collection.indexes();
     expect(userIndexes.some((index) => index.key.email === 1 && index.unique === true)).toBe(true);
@@ -121,14 +123,6 @@ describe('Day 1 seed data and indexes', () => {
         (index) => index.key.maintenanceRequestId === 1 && index.unique === true,
       ),
     ).toBe(true);
-
-    const matchIndexes = await ItemMatch.collection.indexes();
-    expect(
-      matchIndexes.some(
-        (index) =>
-          index.key.lostItemId === 1 && index.key.foundItemId === 1 && index.unique === true,
-      ),
-    ).toBe(true);
   });
 
   it('creates one demo account per role, five technicians and four buildings', async () => {
@@ -137,9 +131,25 @@ describe('Day 1 seed data and indexes', () => {
     ]);
     const byRole = new Map(counts.map((entry) => [entry._id, entry.count]));
 
-    for (const role of ROLES) {
+    // Exactly the five current roles are seeded (ENGINEER added by
+    // spec 003); zero removed-role accounts (SC-006).
+    for (const role of [
+      'SUPER_ADMIN',
+      'MAINTENANCE_MANAGER',
+      'ENGINEER',
+      'TECHNICIAN',
+      'STUDENT_EMPLOYEE',
+    ] as const) {
       expect(byRole.get(role) ?? 0).toBeGreaterThanOrEqual(1);
     }
+    expect([...byRole.keys()].sort()).toEqual([
+      'ENGINEER',
+      'MAINTENANCE_MANAGER',
+      'STUDENT_EMPLOYEE',
+      'SUPER_ADMIN',
+      'TECHNICIAN',
+    ]);
+    expect(byRole.get('ENGINEER')).toBe(1);
     expect(byRole.get('TECHNICIAN')).toBe(5);
 
     const buildings = await Location.distinct('buildingName');
@@ -151,14 +161,17 @@ describe('Day 1 seed data and indexes', () => {
     await expect(nextNumber('MR')).resolves.toBe('MR-1001');
     await expect(nextNumber('MR')).resolves.toBe('MR-1002');
     await expect(nextNumber('WO')).resolves.toBe('WO-1001');
-    await expect(nextNumber('LF')).resolves.toBe('LF-1001');
-    await expect(nextNumber('CLM')).resolves.toBe('CLM-1001');
   });
 });
 
 describe('Day 1 authentication and RBAC', () => {
   it('signs in every seeded role and never returns a password hash', async () => {
-    for (const role of ROLES) {
+    for (const role of [
+      'SUPER_ADMIN',
+      'MAINTENANCE_MANAGER',
+      'TECHNICIAN',
+      'STUDENT_EMPLOYEE',
+    ] as const) {
       const account = DEMO_ACCOUNTS[role];
       const response = await login(account.email, SEED_PASSWORD).expect(200);
 
@@ -190,7 +203,12 @@ describe('Day 1 authentication and RBAC', () => {
   });
 
   it('supports one-click demo login for every role', async () => {
-    for (const role of ROLES) {
+    for (const role of [
+      'SUPER_ADMIN',
+      'MAINTENANCE_MANAGER',
+      'TECHNICIAN',
+      'STUDENT_EMPLOYEE',
+    ] as const) {
       const response = await request(app)
         .post('/api/v1/auth/demo-login')
         .send({ role })

@@ -40,11 +40,14 @@ maintenanceRequestRouter.get(
 
 maintenanceRequestRouter.get(
   '/:id',
+  // ENGINEER included for own fault-origin read only (FR-065); the
+  // service enforces the ownership + origin boundary.
   authorizeRoles(
     'STUDENT_EMPLOYEE',
     'MAINTENANCE_MANAGER',
     'SUPER_ADMIN',
     'TECHNICIAN',
+    'ENGINEER',
   ),
   validate(requestIdSchema, 'params'),
   getRequest,
@@ -60,14 +63,14 @@ maintenanceRequestRouter.patch(
 
 maintenanceRequestRouter.patch(
   '/:id/confirm',
-  authorizeRoles('STUDENT_EMPLOYEE', 'MAINTENANCE_MANAGER', 'SUPER_ADMIN'),
+  authorizeRoles('STUDENT_EMPLOYEE', 'MAINTENANCE_MANAGER', 'SUPER_ADMIN', 'ENGINEER'),
   validate(requestIdSchema, 'params'),
   confirmRequest,
 );
 
 maintenanceRequestRouter.patch(
   '/:id/reopen',
-  authorizeRoles('STUDENT_EMPLOYEE', 'MAINTENANCE_MANAGER', 'SUPER_ADMIN'),
+  authorizeRoles('STUDENT_EMPLOYEE', 'MAINTENANCE_MANAGER', 'SUPER_ADMIN', 'ENGINEER'),
   validate(requestIdSchema, 'params'),
   validate(reopenRequestSchema),
   reopenRequest,

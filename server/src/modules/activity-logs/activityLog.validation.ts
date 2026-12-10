@@ -5,6 +5,9 @@ const objectId = z.string().regex(/^[a-f\d]{24}$/i, 'Actor id is not valid');
 export const listActivityLogsQuerySchema = z
   .object({
     entityType: z.string().trim().min(1).max(60).optional(),
+    // Spec 003 FR-048/FR-056: checklist-scoped audit read. Managers are
+    // forced into this scope server-side; admins may opt into it.
+    scope: z.enum(['checklist']).optional(),
     actorId: objectId.optional(),
     from: z.coerce.date().optional(),
     to: z.coerce.date().optional(),

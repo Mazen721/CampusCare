@@ -9,13 +9,6 @@ import type { InsightContent } from '@/types/insights';
 export const DASHBOARD_PERIODS = ['7d', '30d', '90d', 'all'] as const;
 export type DashboardPeriod = (typeof DASHBOARD_PERIODS)[number];
 
-export const DASHBOARD_PERIOD_LABELS: Record<DashboardPeriod, string> = {
-  '7d': 'Last 7 days',
-  '30d': 'Last 30 days',
-  '90d': 'Last 90 days',
-  all: 'All time',
-};
-
 interface DashboardBase {
   period: DashboardPeriod;
   rangeStart: string | null;
@@ -49,9 +42,46 @@ export interface ManagerMetrics {
   };
 }
 
+/** Daily-checklist summary (spec 003 Phase 7; real aggregates, FR-004). */
+export interface ChecklistDashboardSlot {
+  areaCode: string;
+  templateCode: string;
+  templateLabel: string;
+  templateLabelAr: string;
+  shift: string;
+  state: string;
+  emergency: boolean;
+  performerName: string | null;
+  performerNameAr: string | null;
+  criticalCount: number;
+}
+
+export interface ChecklistDashboardSummary {
+  serviceDate: string | null;
+  expectedToday: number;
+  doneToday: number;
+  pendingToday: number;
+  missedToday: number;
+  excusedToday: number;
+  emergencyToday: number;
+  criticalToday: number;
+  overduePreviousDays: number;
+  openFaults: number;
+  complianceRate: number | null;
+  complianceLabel: string;
+  denominator: number;
+  slots: ChecklistDashboardSlot[];
+}
+
 export interface ManagerDashboard extends DashboardBase {
   role: 'MAINTENANCE_MANAGER';
   metrics: ManagerMetrics;
+  checklist: ChecklistDashboardSummary;
+}
+
+export interface EngineerDashboard extends DashboardBase {
+  role: 'ENGINEER';
+  checklist: ChecklistDashboardSummary;
 }
 
 export interface AdminDashboard extends DashboardBase {
@@ -64,11 +94,6 @@ export interface AdminDashboard extends DashboardBase {
     buildings: number;
     maintenanceRequests: number;
     workOrders: number;
-    lostItems: number;
-    foundItems: number;
-    openLostFoundItems: number;
-    pendingMatches: number;
-    pendingClaims: number;
   };
   latestInsights: {
     period: '7d' | '30d';
@@ -79,9 +104,10 @@ export interface AdminDashboard extends DashboardBase {
   } | null;
   analytics: {
     usersByRole: Array<{ role: Role; count: number }>;
-    activityByBuilding: Array<{ name?: string; nameAr?: string; building: string; buildingAr?: string; maintenance: number; lostFound: number }>;
+    activityByBuilding: Array<{ name?: string; nameAr?: string; building: string; buildingAr?: string; maintenance: number }>;
     moduleVolume: Array<{ module: string; count: number }>;
   };
+  checklist: ChecklistDashboardSummary;
 }
 
 export interface TechnicianScheduleItem {
@@ -125,26 +151,6 @@ export interface TechnicianDashboard extends DashboardBase {
   };
 }
 
-export interface OfficerDashboard extends DashboardBase {
-  role: 'LOST_FOUND_OFFICER';
-  counts: {
-    totalLostItems: number;
-    totalFoundItems: number;
-    openLostItems: number;
-    openFoundItems: number;
-    pendingMatches: number;
-    pendingClaims: number;
-    underVerificationClaims: number;
-    claimsAwaitingHandover: number;
-    completedHandovers: number;
-  };
-  analytics: {
-    itemsByStatus: Array<{ status: string; count: number }>;
-    itemsByCategory: Array<{ category: string; lost: number; found: number }>;
-    claimsByStatus: Array<{ status: string; count: number }>;
-  };
-}
-
 export interface StudentDashboard extends DashboardBase {
   role: 'STUDENT_EMPLOYEE';
   requests: {
@@ -154,31 +160,9 @@ export interface StudentDashboard extends DashboardBase {
       id: string;
       requestNumber: string;
       title: string;
+      titleAr?: string;
       status: RequestStatus;
       priority: Priority;
-      createdAt: string;
-    }>;
-  };
-  claims: {
-    total: number;
-    recent: Array<{
-      id: string;
-      claimNumber: string;
-      itemTitle: string;
-      status: string;
-      createdAt: string;
-    }>;
-  };
-  reports: {
-    total: number;
-    lost: number;
-    found: number;
-    recent: Array<{
-      id: string;
-      reportNumber: string;
-      reportType: string;
-      itemTitle: string;
-      status: string;
       createdAt: string;
     }>;
   };
@@ -201,6 +185,6 @@ export interface StudentDashboard extends DashboardBase {
 export type DashboardResponse =
   | AdminDashboard
   | ManagerDashboard
+  | EngineerDashboard
   | TechnicianDashboard
-  | OfficerDashboard
   | StudentDashboard;

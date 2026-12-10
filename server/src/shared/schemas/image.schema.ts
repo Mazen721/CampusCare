@@ -5,7 +5,7 @@ export interface ImageAsset {
   publicId: string;
 }
 
-/** Embedded image reference used by requests, reports and claims. */
+/** Embedded image reference used by maintenance requests. */
 export const imageSchema = new Schema<ImageAsset>(
   {
     url: { type: String, required: true, trim: true },

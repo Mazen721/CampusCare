@@ -1,24 +1,24 @@
 # CampusCare
 
-CampusCare is a university operations platform that combines maintenance request handling and Lost &
-Found reporting in a single role-aware web application. It is a TypeScript monorepo with an Express
-and Mongoose API (`server/`) and a React single-page app (`client/`).
+CampusCare is Mansoura National University's **Maintenance & Daily Follow-up System**
+(«منظومة الصيانة والمتابعة اليومية»): maintenance requests, work orders, preventive maintenance,
+daily checklists for the Data Center and CCTV Monitoring Room, and role-aware operational
+dashboards in a single bilingual (Arabic/English) web application. It is a TypeScript monorepo with an Express and
+Mongoose API (`server/`) and a React single-page app (`client/`).
 
 ## Features
 
 - **Maintenance workflow** — students and employees submit requests with photos; managers review,
   approve, assign technicians, and monitor work orders through completion, confirmation, reopen, and
   cancellation paths.
-- **Lost & Found** — report lost or found items, deterministic match suggestions with score
-  breakdowns, private claim verification, approval, and recorded handovers.
 - **AI assistance** — work-order summaries and manager maintenance insights use Gemini when a key is
   configured, and return a structured fallback without one.
 - **Operations dashboards** — role-specific metrics and charts powered by live aggregation queries.
 - **Preventive maintenance** — recurring plans and manual due-date work-order generation.
 - **Audit and notifications** — activity logs for administrators and in-app notifications for workflow
   events.
-- **Five roles** — SUPER_ADMIN, MAINTENANCE_MANAGER, TECHNICIAN, LOST_FOUND_OFFICER, and
-  STUDENT_EMPLOYEE.
+- **Five roles** — SUPER_ADMIN, MAINTENANCE_MANAGER, ENGINEER (daily checklists), TECHNICIAN,
+  and STUDENT_EMPLOYEE.
 
 ## Tech stack
 
@@ -46,15 +46,15 @@ and Mongoose API (`server/`) and a React single-page app (`client/`).
 └── specs/                  # Product spec, design documents, tasks, API contract
 ```
 
-The implementation contract is documented in
-[`specs/001-campuscare-platform/contracts/api.md`](specs/001-campuscare-platform/contracts/api.md).
+The governing documents are the constitution (`.specify/memory/constitution.md`) and the spec
+packages under `specs/` (002 maintenance-only conversion, 003 daily checklist).
 
 ## Prerequisites
 
 - Node.js 20 or newer (`package.json` requires `>=20`)
 - npm 10
 - A MongoDB replica set. MongoDB Atlas free tier works; a standalone MongoDB does not support the
-  transactions used by approval, reopen, claim approval, and handover actions.
+  transactions used by approval, assignment, and reopen actions.
 - Optional: a Cloudinary account for persistent image uploads
 - Optional: a Gemini API key for AI features
 
@@ -82,8 +82,7 @@ npm run seed
 ```
 
 The seed refuses to run when `NODE_ENV=production`. It wipes the target database and recreates the
-demo users, locations, requests, work orders, preventive plans, Lost & Found reports, matches,
-claims, notifications, and activity logs.
+demo users, locations, requests, work orders, preventive plans, notifications, and activity logs.
 
 Start both applications:
 
@@ -124,14 +123,13 @@ npm run dev
 
 ## Demo accounts
 
-The seed creates the five role accounts below. The password for all of them is `CampusCare#2026`.
+The seed creates the four role accounts below. The password for all of them is `CampusCare#2026`.
 
 | Role | Email |
 | --- | --- |
 | SUPER_ADMIN | `t.elshenawy@mansnu.edu.eg` |
 | MAINTENANCE_MANAGER | `m.elmetwally@mansnu.edu.eg` |
 | TECHNICIAN | `h.elsayed@mansnu.edu.eg` |
-| LOST_FOUND_OFFICER | `a.eldesouky@mansnu.edu.eg` |
 | STUDENT_EMPLOYEE | `youssef.elashry@std.mansnu.edu.eg` |
 
 When both `DEMO_MODE=true` on the server and `VITE_DEMO_MODE=true` on the client, the login page also
@@ -146,7 +144,8 @@ Run these from the repository root:
 | `npm run dev` | Start the API and SPA together. |
 | `npm run build` | Build the server to `server/dist` and the client to `client/dist`. |
 | `npm run typecheck` | Type-check both workspaces. |
-| `npm test` | Run the server test suite (alias for `npm run test -w server`). |
+| `npm test` | Run the zero-trace gate, then the server test suite. |
+| `npm run check:zero-trace` | Fail if any removed-module trace reappears outside documented exceptions. |
 | `npm run seed` | Recreate the demo dataset. |
 
 Workspace-specific scripts:
@@ -170,10 +169,9 @@ npm run typecheck -w client  # client TypeScript project
 npm test -w server
 ```
 
-The suite covers request, work-order, item, and claim state machines; Lost & Found matching and
-recurrence logic; public item projection privacy; and integration flows for authentication, RBAC,
-locations, users, maintenance, Lost & Found, dashboards, preventive plans, activity logs, and AI
-fallbacks. Integration tests start an in-memory MongoDB replica set, so they do not need the
+The suite covers request and work-order state machines, preventive recurrence logic, removed-role
+authentication refusal, and integration flows for authentication, RBAC, locations, users,
+maintenance, dashboards, preventive plans, activity logs, and AI fallbacks. Integration tests start an in-memory MongoDB replica set, so they do not need the
 development database.
 
 Run the compile checks separately:
@@ -224,15 +222,13 @@ Warm the API before a demo with a request to `GET /health`.
 
 ## Validation scenarios
 
-The manual acceptance flows are listed in
-[`specs/001-campuscare-platform/quickstart.md`](specs/001-campuscare-platform/quickstart.md):
+Manual acceptance flows:
 
 1. Maintenance: submit → approve → assign → start → complete → confirm → feedback, plus reopen and
    cancel paths.
-2. Lost & Found: lost report → found report → match → claim → verification → approval → handover.
+2. Preventive maintenance: create a plan, generate due work orders, complete them.
 3. AI: generate insights, confirm caching, and verify the fallback when no Gemini key is configured.
-4. Security: role restrictions, ownership checks, and private Lost & Found details never exposed in
-   public responses.
+4. Security: role restrictions and ownership checks among the five roles.
 
 ## Troubleshooting
 

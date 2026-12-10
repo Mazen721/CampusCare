@@ -70,29 +70,6 @@ describe('legacy notification localization', () => {
     });
   });
 
-  it('derives claim, handover and match keys', () => {
-    expect(
-      deriveNotificationLocalization(
-        'CLAIM_SUBMITTED',
-        'Claim CLM-1001 was submitted for found item LF-1003.',
-      ),
-    ).toMatchObject({ messageKey: 'claimSubmittedMsg', params: { code: 'CLM-1001', itemCode: 'LF-1003' } });
-
-    expect(
-      deriveNotificationLocalization(
-        'HANDOVER_COMPLETED',
-        'Claim CLM-1001 was completed. The item was handed to Youssef El-Ashry.',
-      ),
-    ).toMatchObject({ messageKey: 'handoverCompletedMsg', params: { name: 'Youssef El-Ashry' } });
-
-    expect(
-      deriveNotificationLocalization(
-        'MATCH_CONFIRMED',
-        'A found item matching your lost report LF-1002 was confirmed.',
-      ),
-    ).toMatchObject({ messageKey: 'matchConfirmedMsg', params: { code: 'LF-1002' } });
-  });
-
   it('leaves notifications that already have keys untouched', () => {
     const notification = {
       type: 'WORK_ORDER_ASSIGNED',

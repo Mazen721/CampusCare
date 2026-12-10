@@ -28,6 +28,16 @@ const CRIMSON_STYLE: StatusStyle = {
   dotClassName: 'bg-destructive',
 };
 
+const SKY_STYLE: StatusStyle = {
+  className: 'border-sky-500/25 bg-sky-500/10 text-sky-800',
+  dotClassName: 'bg-sky-600',
+};
+
+const VIOLET_STYLE: StatusStyle = {
+  className: 'border-violet-500/25 bg-violet-500/10 text-violet-800',
+  dotClassName: 'bg-violet-600',
+};
+
 const MUTED_STYLE: StatusStyle = {
   className: 'border-border bg-secondary/60 text-muted-foreground',
   dotClassName: 'bg-muted-foreground/70',
@@ -42,20 +52,10 @@ const STATUS_STYLES: Record<string, StatusStyle> = {
   IN_PROGRESS: GOLD_STYLE,
   COMPLETED: EMERALD_STYLE,
   CLOSED: MUTED_STYLE,
-  REOPENED: GOLD_STYLE,
+  REOPENED: VIOLET_STYLE,
   PENDING_ASSIGNMENT: GOLD_STYLE,
-  ASSIGNED: NAVY_STYLE,
+  ASSIGNED: SKY_STYLE,
   CANCELLED: MUTED_STYLE,
-  OPEN: NAVY_STYLE,
-  MATCH_CONFIRMED: EMERALD_STYLE,
-  CLAIM_UNDER_REVIEW: GOLD_STYLE,
-  APPROVED_FOR_HANDOVER: EMERALD_STYLE,
-  RETURNED: EMERALD_STYLE,
-  PENDING_REVIEW: GOLD_STYLE,
-  UNDER_VERIFICATION: GOLD_STYLE,
-  SUGGESTED: GOLD_STYLE,
-  CONFIRMED: EMERALD_STYLE,
-  DISMISSED: MUTED_STYLE,
 };
 
 interface StatusBadgeProps {
@@ -69,7 +69,7 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
   const style = STATUS_STYLES[key] ?? NAVY_STYLE;
 
   return (
-    <Badge variant="outline" className={cn('font-medium', style.className, className)}>
+    <Badge variant="outline" className={cn('font-bold', style.className, className)}>
       <span className={cn('h-1.5 w-1.5 rounded-full', style.dotClassName)} aria-hidden="true" />
       {enumLabel('status', key)}
     </Badge>

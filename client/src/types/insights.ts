@@ -36,7 +36,6 @@ export interface InsightStats {
     activityByBuilding?: Array<{
       building: string;
       maintenanceRequests: number;
-      lostFoundReports: number;
       totalActivity: number;
     }>;
   };
@@ -70,32 +69,6 @@ export interface InsightStats {
       daysOverdue: number;
     }>;
     feedbackAverage?: number | null;
-  };
-  lostFound?: {
-    totalLostItems: number;
-    totalFoundItems: number;
-    openLostItems: number;
-    openFoundItems: number;
-    pendingMatchesCount: number;
-    pendingClaimsCount: number;
-    claimsAwaitingHandover: number;
-    completedHandovers: number;
-    suggestedMatches?: Array<{
-      score: number;
-      level: string;
-      lostCode: string | null;
-      lostTitle: string;
-      foundCode: string | null;
-      foundTitle: string;
-    }>;
-    activeClaims?: Array<{
-      code: string;
-      status: string;
-      claimant: string;
-      itemCode: string | null;
-      itemTitle: string;
-      daysOpen: number;
-    }>;
   };
   recentActivity?: Array<{
     action: string;

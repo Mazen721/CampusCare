@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import { env } from './config/env';
 import { errorHandler, notFoundHandler } from './shared/middleware/errorHandler';
 import { languageMiddleware } from './shared/middleware/language';
+import { createMaintenanceModeMiddleware } from './shared/middleware/maintenanceMode';
 import { LOCAL_UPLOADS_DIR } from './shared/services/upload.service';
 import { apiRouter } from './routes';
 
@@ -34,7 +35,7 @@ app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use(languageMiddleware);
 
 app.get('/health', (_req, res) => {
-  res.status(200).json({ status: 'ok' });
+  res.status(200).json({ status: 'ok', maintenance: env.MAINTENANCE_MODE });
 });
 
 // Local development fallback for image uploads when Cloudinary is not configured.
@@ -52,7 +53,7 @@ if (!env.IS_PRODUCTION && !env.CLOUDINARY_CONFIGURED) {
   );
 }
 
-app.use('/api/v1', apiRouter);
+app.use('/api/v1', createMaintenanceModeMiddleware(env.MAINTENANCE_MODE), apiRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

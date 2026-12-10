@@ -41,7 +41,6 @@ export function AssignWorkOrderDialog({
   const [confirmedNonMatching, setConfirmedNonMatching] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Fetch technicians ordered by category match
   const { data: techData, isLoading: techLoading } = useQuery({
     queryKey: ['technicians', { category: workOrder?.category }],
     queryFn: () => techniciansApi.list({ category: workOrder?.category, limit: 100 }),
@@ -50,7 +49,7 @@ export function AssignWorkOrderDialog({
 
   const technicians = techData?.data ?? [];
   const selectedTech = technicians.find((t: TechnicianRecord) => t.id === selectedTechId);
-  const isSpecialistMatch = selectedTech?.matchesCategory ?? false;
+  const isSpecialistMatch = selectedTech?.fitsCategory ?? false;
 
   useEffect(() => {
     if (!open || !workOrder) return;
@@ -171,7 +170,7 @@ export function AssignWorkOrderDialog({
                       value={tech.id}
                       disabled={tech.availability === 'OFF_DUTY'}
                     >
-                      {tech.matchesCategory ? '⭐ ' : ''}
+                      {tech.fitsCategory ? '⭐ ' : ''}
                       {tr(tech, 'name')} ({enumLabel('availability', tech.availability)}) — {tech.activeWorkOrderCount}
                       {tech.availability === 'OFF_DUTY' ? ' [OFF DUTY]' : ''}
                     </option>

@@ -23,7 +23,12 @@ function requireActor(req: Request): RequestActor {
     throw ApiError.unauthorized();
   }
 
-  return { id: req.user._id.toString(), role: req.user.role };
+  return {
+    id: req.user._id.toString(),
+    role: req.user.role,
+    name: req.user.name,
+    nameAr: req.user.nameAr,
+  };
 }
 
 function requestBaseUrl(req: Request): string {

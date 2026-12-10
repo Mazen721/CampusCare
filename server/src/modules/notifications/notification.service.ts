@@ -1,7 +1,7 @@
 import type { Types } from 'mongoose';
 import { ApiError } from '../../shared/utils/ApiError';
 import { paginate, parsePagination } from '../../shared/utils/paginate';
-import { Notification, type INotification } from '../../shared/models/Notification.model';
+import { Notification } from '../../shared/models/Notification.model';
 import { applyNotificationLocalization } from '../../shared/utils/notificationLocalization';
 import type { ListNotificationsQuery } from './notification.validation';
 

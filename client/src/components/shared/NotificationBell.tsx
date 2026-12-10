@@ -1,4 +1,4 @@
-import { Bell, BellRing, CheckCheck, ClipboardList, Loader2, PackageSearch, Wrench } from 'lucide-react';
+import { Bell, BellRing, CheckCheck, ClipboardList, Loader2, Wrench } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -19,14 +19,11 @@ import { cn } from '@/lib/utils';
 import { resolveParams } from '@/i18n/localize';
 import type { AppNotification } from '@/types/notifications';
 
-const NOTIFICATIONS_QUERY_KEY = ['notifications', 'bell'] as const;
+export const NOTIFICATIONS_QUERY_KEY = ['notifications', 'bell'] as const;
 
 function iconForType(type?: string): LucideIcon {
   if (!type) {
     return Bell;
-  }
-  if (type.includes('CLAIM') || type.includes('ITEM') || type.includes('MATCH')) {
-    return PackageSearch;
   }
   if (type.includes('WORK_ORDER') || type.includes('ASSIGNED')) {
     return Wrench;
@@ -66,7 +63,7 @@ function NotificationRow({ notification, onOpen }: NotificationRowProps) {
             'mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full',
             notification.isRead
               ? 'bg-muted text-muted-foreground'
-              : 'bg-primary/10 text-primary',
+              : 'bg-mnu-gold-tint text-mnu-gold-ink',
           )}
         >
           <Icon className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
@@ -83,7 +80,7 @@ function NotificationRow({ notification, onOpen }: NotificationRowProps) {
             </span>
             {!notification.isRead ? (
               <span
-                className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary"
+                className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500"
                 aria-label={t('notifications.unread')}
               />
             ) : null}
@@ -100,7 +97,7 @@ function NotificationRow({ notification, onOpen }: NotificationRowProps) {
   );
 }
 
-export function NotificationBell({ poll = true }: { poll?: boolean }) {
+export function NotificationBell({ poll = true, onNavy = false }: { poll?: boolean; onNavy?: boolean }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
 
@@ -140,7 +137,10 @@ export function NotificationBell({ poll = true }: { poll?: boolean }) {
         <Button
           variant="ghost"
           size="icon"
-          className="relative"
+          className={cn(
+            'relative rounded-full active:scale-95',
+            onNavy && 'text-white hover:bg-white/10 hover:text-white focus-visible:ring-mnu-gold',
+          )}
           aria-label={t('notifications.title')}
         >
           {unreadCount > 0 ? (
@@ -149,7 +149,7 @@ export function NotificationBell({ poll = true }: { poll?: boolean }) {
             <Bell className="h-5 w-5" aria-hidden="true" />
           )}
           {unreadCount > 0 ? (
-            <span className="absolute -end-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground ring-2 ring-card">
+            <span className="absolute -end-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-black text-white ring-2 ring-mnu-navy">
               {unreadCount > 99 ? '99+' : unreadCount}
             </span>
           ) : null}

@@ -69,11 +69,11 @@ beforeAll(async () => {
 
   await seedDatabase({ silent: true });
 
+
   const roles: Role[] = [
     'SUPER_ADMIN',
     'MAINTENANCE_MANAGER',
     'TECHNICIAN',
-    'LOST_FOUND_OFFICER',
     'STUDENT_EMPLOYEE',
   ];
 
@@ -316,18 +316,30 @@ describe('Day 2 users', () => {
 });
 
 describe('Day 2 reference data', () => {
-  it('returns categories, priorities, statuses and matching thresholds to any user', async () => {
+  it('returns maintenance categories, priorities and statuses to any user', async () => {
     const response = await request(app)
       .get('/api/v1/meta')
       .set('Authorization', bearer('STUDENT_EMPLOYEE'))
       .expect(200);
 
     expect(response.body.maintenanceCategories).toContain('Electrical');
-    expect(response.body.lostFoundCategories).toContain('Phones');
     expect(response.body.priorities).toEqual(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']);
     expect(response.body.requestStatuses).toContain('UNDER_REVIEW');
-    expect(response.body.matching.thresholds).toEqual({ STRONG: 80, POSSIBLE: 60 });
     expect(response.body.uploads.maxImages).toBe(3);
+    // zero-trace-allow:start (absence assertion / FR-015 label only)
+    // Spec 002 Phase 2: no Lost & Found reference data (roles shrink in Phase 4).
+    for (const removed of [
+      'lostFoundCategories',
+      'itemStatuses',
+      'claimStatuses',
+      'matchStatuses',
+      'matchLevels',
+      'reportTypes',
+      'matching',
+    // zero-trace-allow:end (absence assertion / FR-015 label only)
+    ]) {
+      expect(response.body).not.toHaveProperty(removed);
+    }
   });
 
   it('requires authentication for reference data', async () => {
@@ -525,11 +537,6 @@ describe('Day 2 maintenance requests and review workflow', () => {
 
     await request(app)
       .get(`/api/v1/maintenance/requests/${primaryRequestId}`)
-      .set('Authorization', bearer('LOST_FOUND_OFFICER'))
-      .expect(403);
-
-    await request(app)
-      .get(`/api/v1/maintenance/requests/${primaryRequestId}`)
       .set('Authorization', bearer('TECHNICIAN'))
       .expect(403);
 
@@ -553,8 +560,8 @@ describe('Day 2 maintenance requests and review workflow', () => {
 
     await request(app)
       .patch(`/api/v1/maintenance/requests/${criticalRequestId}/review`)
-      .set('Authorization', bearer('LOST_FOUND_OFFICER'))
-      .send({ action: 'REJECT', notes: 'Not an officer action' })
+      .set('Authorization', bearer('TECHNICIAN'))
+      .send({ action: 'REJECT', notes: 'Not a technician action' })
       .expect(403);
 
     const response = await request(app)

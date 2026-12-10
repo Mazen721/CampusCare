@@ -12,32 +12,35 @@ function expectDate(actual: Date, expected: Date): void {
 }
 
 describe('preventive recurrence', () => {
-  it('adds one day for DAILY plans', () => {
-    expectDate(nextDate(at(2026, 11, 8), { recurrenceType: 'DAILY' }), at(2026, 11, 9));
-  });
-
-  it('adds seven days for WEEKLY plans', () => {
-    expectDate(nextDate(at(2026, 11, 8), { recurrenceType: 'WEEKLY' }), at(2026, 11, 15));
-  });
-
-  it('adds one calendar month for MONTHLY plans', () => {
-    expectDate(nextDate(at(2026, 11, 8), { recurrenceType: 'MONTHLY' }), at(2026, 12, 8));
+  it.each([
+    {
+      name: 'adds one day for DAILY plans',
+      plan: { recurrenceType: 'DAILY' as const },
+      expected: at(2026, 11, 9),
+    },
+    {
+      name: 'adds seven days for WEEKLY plans',
+      plan: { recurrenceType: 'WEEKLY' as const },
+      expected: at(2026, 11, 15),
+    },
+    {
+      name: 'adds one calendar month for MONTHLY plans',
+      plan: { recurrenceType: 'MONTHLY' as const },
+      expected: at(2026, 12, 8),
+    },
+    {
+      name: 'uses recurrenceIntervalDays for CUSTOM_DAYS plans',
+      plan: { recurrenceType: 'CUSTOM_DAYS' as const, recurrenceIntervalDays: 10 },
+      expected: at(2026, 11, 18),
+    },
+  ])('$name', ({ plan, expected }) => {
+    expectDate(nextDate(at(2026, 11, 8), plan), expected);
   });
 
   it('clamps MONTHLY month-end dates to the last day of the next month', () => {
     expectDate(nextDate(at(2026, 1, 31), { recurrenceType: 'MONTHLY' }), at(2026, 2, 28));
     expectDate(nextDate(at(2026, 3, 31), { recurrenceType: 'MONTHLY' }), at(2026, 4, 30));
     expectDate(nextDate(at(2028, 1, 31), { recurrenceType: 'MONTHLY' }), at(2028, 2, 29));
-  });
-
-  it('uses recurrenceIntervalDays for CUSTOM_DAYS plans', () => {
-    expectDate(
-      nextDate(at(2026, 11, 8), {
-        recurrenceType: 'CUSTOM_DAYS',
-        recurrenceIntervalDays: 10,
-      }),
-      at(2026, 11, 18),
-    );
   });
 
   it('rejects a CUSTOM_DAYS plan without a positive interval', () => {

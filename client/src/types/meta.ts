@@ -42,28 +42,16 @@ export type LocationType = (typeof LOCATION_TYPES)[number];
 
 export const TECHNICIAN_AVAILABILITIES = ['AVAILABLE', 'BUSY', 'OFF_DUTY'] as const;
 
-export type MatchLevel = 'STRONG' | 'POSSIBLE';
-
 export interface Meta {
   roles: Role[];
   priorities: Priority[];
   maintenanceCategories: MaintenanceCategory[];
-  lostFoundCategories: string[];
   requestStatuses: RequestStatus[];
   workOrderStatuses: string[];
-  itemStatuses: string[];
-  claimStatuses: string[];
-  matchStatuses: string[];
-  matchLevels: MatchLevel[];
-  reportTypes: string[];
   sourceTypes: string[];
   recurrenceTypes: string[];
   technicianAvailabilities: TechnicianAvailability[];
   locationTypes: LocationType[];
-  matching: {
-    weights: Record<string, number>;
-    thresholds: Record<MatchLevel, number>;
-  };
   uploads: {
     maxImages: number;
     maxBytes: number;

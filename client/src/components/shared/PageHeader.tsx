@@ -19,21 +19,21 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        'flex flex-col gap-4 border-b border-border/80 pb-6 sm:flex-row sm:items-end sm:justify-between',
+        'bg-hero-navy flex flex-col gap-4 rounded-3xl p-6 text-white shadow-hero sm:flex-row sm:items-end sm:justify-between sm:p-7',
         className,
       )}
     >
       <div className="min-w-0 space-y-2">
         {eyebrow ? (
-          <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
+          <div className="inline-flex w-fit items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-bold text-white">
             {eyebrow}
           </div>
         ) : null}
-        <h1 className="font-display text-3xl leading-tight text-foreground sm:text-4xl">
+        <h1 className="text-3xl font-black leading-tight text-white sm:text-4xl">
           {title}
         </h1>
         {description ? (
-          <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+          <p className="max-w-2xl text-sm leading-relaxed text-white/70">
             {description}
           </p>
         ) : null}

@@ -3,6 +3,14 @@ import { ActivityLog } from '../models/ActivityLog.model';
 
 export interface ActivityLogEntry {
   actorId: Types.ObjectId | string;
+  /**
+   * Optional actor snapshot (spec 003 FR-056): checklist entries stamp the
+   * actor name/role at action time; the bootstrap stamps its system actor.
+   * Entries that omit these populate from actorId as before.
+   */
+  actorName?: string;
+  actorNameAr?: string;
+  actorRole?: string;
   action: string;
   entityType: string;
   entityId: Types.ObjectId | string;
@@ -24,6 +32,9 @@ export async function logActivity(
     [
       {
         actorId: entry.actorId,
+        actorName: entry.actorName,
+        actorNameAr: entry.actorNameAr,
+        actorRole: entry.actorRole,
         action: entry.action,
         entityType: entry.entityType,
         entityId: entry.entityId,

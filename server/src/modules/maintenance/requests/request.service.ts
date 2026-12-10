@@ -1,5 +1,5 @@
 import { Types, type FilterQuery } from 'mongoose';
-import type { RequestStatus, Role } from '../../../config/constants';
+import type { RequestOriginType, RequestStatus, Role } from '../../../config/constants';
 import type { ImageAsset } from '../../../shared/schemas/image.schema';
 import { assertTransition } from '../../../shared/state-machines/request.sm';
 import { assertWorkOrderTransition } from '../../../shared/state-machines/workOrder.sm';
@@ -10,6 +10,10 @@ import { ApiError } from '../../../shared/utils/ApiError';
 import { paginate, parsePagination } from '../../../shared/utils/paginate';
 import { withTransaction } from '../../../shared/utils/withTransaction';
 import { User } from '../../auth/user.model';
+import {
+  applyFaultTransition,
+  faultQueueSummaries,
+} from '../../checklist/fault.service';
 import { Location } from '../../locations/location.model';
 import { WorkOrder, type IWorkOrder } from '../work-orders/workOrder.model';
 import {
@@ -76,6 +80,8 @@ export interface RequestWithRefs
 export interface RequestActor {
   id: string;
   role: Role;
+  name?: string;
+  nameAr?: string;
 }
 
 export interface SerializedWorkOrderSummary {
@@ -135,6 +141,16 @@ export interface SerializedRequest {
   reviewNotes?: string;
   reviewNotesAr?: string;
   currentWorkOrder: SerializedWorkOrderSummary | null;
+  originType: RequestOriginType;
+  faultReportId: string | null;
+  /** Occurrence count/age for fault-origin queue rows (spec 003 T031). */
+  fault: {
+    faultReportId: string;
+    faultNumber: string;
+    occurrenceCount: number;
+    ageHours: number;
+    derivedStatus: string;
+  } | null;
   reopenCount: number;
   createdAt: Date;
   updatedAt: Date;
@@ -186,7 +202,10 @@ export function serializeWorkOrderSummary(
   };
 }
 
-export function serializeRequest(request: RequestWithRefs): SerializedRequest {
+export function serializeRequest(
+  request: RequestWithRefs,
+  faultSummary?: SerializedRequest['fault'],
+): SerializedRequest {
   const location = request.locationId;
   const requester = request.requesterId;
   const reviewer = request.reviewedBy;
@@ -241,6 +260,11 @@ export function serializeRequest(request: RequestWithRefs): SerializedRequest {
     currentWorkOrder: request.currentWorkOrderId
       ? serializeWorkOrderSummary(request.currentWorkOrderId)
       : null,
+    originType: request.originType ?? 'STANDARD',
+    faultReportId: request.faultReportId
+      ? request.faultReportId.toString()
+      : null,
+    fault: faultSummary ?? null,
     reopenCount: request.reopenCount,
     createdAt: request.createdAt,
     updatedAt: request.updatedAt,
@@ -264,7 +288,54 @@ async function getSerializedRequest(id: string): Promise<SerializedRequest> {
     throw ApiError.notFound('Maintenance request not found', 'requestNotFound');
   }
 
-  return serializeRequest(request);
+  const summaries = await faultQueueSummaries([request._id]);
+  return serializeRequest(request, summaries.get(request._id.toString()) ?? null);
+}
+
+/** Role-correct notification link for the requester (FR-065). */
+function requesterLinkUrl(request: {
+  _id: Types.ObjectId;
+  originType?: RequestOriginType;
+  faultReportId?: Types.ObjectId;
+}): string {
+  if (request.originType && request.originType !== 'STANDARD' && request.faultReportId) {
+    return `/checklist/faults/${request.faultReportId.toString()}`;
+  }
+  return `/maintenance/requests/${request._id.toString()}`;
+}
+
+/**
+ * Engineer follow-through boundary (FR-065): an engineer may touch only
+ * his own fault-origin requests — never the general request surface.
+ */
+function assertEngineerFaultAccess(
+  actor: RequestActor,
+  request: {
+    requesterId?: Types.ObjectId | { _id: Types.ObjectId } | null;
+    originType?: RequestOriginType;
+  },
+): void {
+  if (actor.role !== 'ENGINEER') return;
+  const requesterId =
+    request.requesterId instanceof Types.ObjectId
+      ? request.requesterId.toString()
+      : request.requesterId?._id.toString();
+  const isFaultOrigin = request.originType !== undefined && request.originType !== 'STANDARD';
+  if (requesterId !== actor.id || !isFaultOrigin) {
+    throw ApiError.forbidden(
+      'Engineers can access only their own fault-origin requests',
+      'requestForbidden',
+    );
+  }
+}
+
+function faultTransitionActor(actor: RequestActor) {
+  return {
+    id: actor.id,
+    name: actor.name ?? actor.role,
+    nameAr: actor.nameAr,
+    role: actor.role,
+  };
 }
 
 export async function createRequest(
@@ -293,6 +364,7 @@ export async function createRequest(
     equipmentDescription: input.equipmentDescription,
     attachments,
     status: 'SUBMITTED',
+    originType: 'STANDARD',
     reopenCount: 0,
   });
 
@@ -416,10 +488,13 @@ export async function listRequests(
     .lean<RequestWithRefs[]>();
 
   const byId = new Map(documents.map((document) => [document._id.toString(), document]));
+  const summaries = await faultQueueSummaries(orderedIds);
   const data = orderedIds
     .map((id) => byId.get(id))
     .filter((document): document is RequestWithRefs => Boolean(document))
-    .map(serializeRequest);
+    .map((document) =>
+      serializeRequest(document, summaries.get(document._id.toString()) ?? null),
+    );
 
   return paginate(data, page, limit, total);
 }
@@ -443,6 +518,7 @@ export async function getRequest(
   const isAssignedTechnician =
     actor.role === 'TECHNICIAN' && assignedTechnicianId === actor.id;
 
+  assertEngineerFaultAccess(actor, request);
   if (!isOwner && !isManager && !isAssignedTechnician) {
     throw ApiError.forbidden(
       'You do not have access to this maintenance request',
@@ -450,7 +526,8 @@ export async function getRequest(
     );
   }
 
-  return serializeRequest(request);
+  const summaries = await faultQueueSummaries([request._id]);
+  return serializeRequest(request, summaries.get(request._id.toString()) ?? null);
 }
 
 interface ApproveResult {
@@ -553,7 +630,7 @@ export async function reviewRequest(
           params: { code: request.requestNumber, workOrderCode: workOrder.workOrderNumber },
           relatedEntityType: 'MaintenanceRequest',
           relatedEntityId: request._id,
-          linkUrl: `/maintenance/requests/${request._id.toString()}`,
+          linkUrl: requesterLinkUrl(request),
         },
         session,
       );
@@ -606,50 +683,67 @@ export async function reviewRequest(
     update.reviewNotes = input.notes;
   }
 
-  const updated = await MaintenanceRequest.findOneAndUpdate(
-    { _id: current._id, status: current.status },
-    { $set: update },
-    { new: true },
-  );
-
-  if (!updated) {
-    throw ApiError.conflict(
-      'This request was reviewed by someone else. Refresh and try again.',
-      'requestConcurrentReview',
-    );
-  }
-
   const isReject = targetStatus === 'REJECTED';
-  await notify(
-    [current.requesterId],
-    {
-      type: isReject ? 'REQUEST_REJECTED' : 'REQUEST_UNDER_REVIEW',
-      title: isReject ? 'Maintenance request rejected' : 'Maintenance request under review',
-      message: isReject
-        ? `${current.requestNumber} was rejected. Reason: ${input.notes ?? 'No notes provided'}`
-        : `${current.requestNumber} is now under review.`,
-      titleKey: isReject ? 'requestRejected' : 'requestUnderReview',
-      messageKey: isReject
-        ? (input.notes ? 'requestRejectedWithReason' : 'requestRejectedMsg')
-        : 'requestUnderReviewMsg',
-      params: { code: current.requestNumber, reason: input.notes ?? '' },
-      relatedEntityType: 'MaintenanceRequest',
-      relatedEntityId: current._id,
-      linkUrl: `/maintenance/requests/${current._id.toString()}`,
-    },
-  );
+  await withTransaction(async (session) => {
+    const updated = await MaintenanceRequest.findOneAndUpdate(
+      { _id: current._id, status: current.status },
+      { $set: update },
+      { new: true, session },
+    );
 
-  await logActivity({
-    actorId: actor.id,
-    action: isReject ? 'REQUEST_REJECTED' : 'REQUEST_UNDER_REVIEW',
-    entityType: 'MaintenanceRequest',
-    entityId: current._id,
-    description: isReject
-      ? `Rejected maintenance request ${current.requestNumber}`
-      : `Moved maintenance request ${current.requestNumber} under review`,
-    descriptionKey: isReject ? 'requestRejected' : 'requestUnderReview',
-    params: { code: current.requestNumber },
-    metadata: { notes: input.notes },
+    if (!updated) {
+      throw ApiError.conflict(
+        'This request was reviewed by someone else. Refresh and try again.',
+        'requestConcurrentReview',
+      );
+    }
+
+    if (isReject) {
+      // Rejection closes the fault: release openFaultKey + escalation (T033).
+      await applyFaultTransition(
+        session,
+        updated,
+        'REJECTED',
+        faultTransitionActor(actor),
+      );
+    }
+
+    await notify(
+      [current.requesterId],
+      {
+        type: isReject ? 'REQUEST_REJECTED' : 'REQUEST_UNDER_REVIEW',
+        title: isReject ? 'Maintenance request rejected' : 'Maintenance request under review',
+        message: isReject
+          ? `${current.requestNumber} was rejected. Reason: ${input.notes ?? 'No notes provided'}`
+          : `${current.requestNumber} is now under review.`,
+        titleKey: isReject ? 'requestRejected' : 'requestUnderReview',
+        messageKey: isReject
+          ? (input.notes ? 'requestRejectedWithReason' : 'requestRejectedMsg')
+          : 'requestUnderReviewMsg',
+        params: { code: current.requestNumber, reason: input.notes ?? '' },
+        relatedEntityType: 'MaintenanceRequest',
+        relatedEntityId: current._id,
+        linkUrl: requesterLinkUrl(current),
+      },
+      session,
+    );
+
+    await logActivity(
+      {
+        actorId: actor.id,
+        action: isReject ? 'REQUEST_REJECTED' : 'REQUEST_UNDER_REVIEW',
+        entityType: 'MaintenanceRequest',
+        entityId: current._id,
+        description: isReject
+          ? `Rejected maintenance request ${current.requestNumber}`
+          : `Moved maintenance request ${current.requestNumber} under review`,
+        descriptionKey: isReject ? 'requestRejected' : 'requestUnderReview',
+        params: { code: current.requestNumber },
+        metadata: { notes: input.notes },
+      },
+      session,
+    );
+    return true;
   });
 
   return { request: await getSerializedRequest(id) };
@@ -665,6 +759,7 @@ export async function confirmRequest(
     throw ApiError.notFound('Maintenance request not found', 'requestNotFound');
   }
 
+  assertEngineerFaultAccess(actor, request);
   const requesterId = request.requesterId.toString();
   const isOwner = requesterId === actor.id;
   const isManager = actor.role === 'MAINTENANCE_MANAGER' || actor.role === 'SUPER_ADMIN';
@@ -690,19 +785,26 @@ export async function confirmRequest(
     assertTransition(request.status, 'CLOSED', isOwner ? 'OWNER' : 'MAINTENANCE_MANAGER');
   }
 
-  request.status = 'CLOSED';
-  await request.save();
-
-  await logActivity({
-    actorId: actor.id,
-    action: isOwner ? 'REQUEST_CONFIRMED' : 'REQUEST_CLOSED',
-    entityType: 'MaintenanceRequest',
-    entityId: request._id,
-    description: isOwner
-      ? `Requester confirmed resolution of request ${request.requestNumber}`
-      : `Manager closed request ${request.requestNumber}`,
-    descriptionKey: isOwner ? 'requestConfirmed' : 'requestClosed',
-    params: { code: request.requestNumber },
+  await withTransaction(async (session) => {
+    request.status = 'CLOSED';
+    await request.save({ session });
+    // Closure releases the fault's openFaultKey + escalation (T033).
+    await applyFaultTransition(session, request, 'CLOSED', faultTransitionActor(actor));
+    await logActivity(
+      {
+        actorId: actor.id,
+        action: isOwner ? 'REQUEST_CONFIRMED' : 'REQUEST_CLOSED',
+        entityType: 'MaintenanceRequest',
+        entityId: request._id,
+        description: isOwner
+          ? `Requester confirmed resolution of request ${request.requestNumber}`
+          : `Manager closed request ${request.requestNumber}`,
+        descriptionKey: isOwner ? 'requestConfirmed' : 'requestClosed',
+        params: { code: request.requestNumber },
+      },
+      session,
+    );
+    return true;
   });
 
   return getSerializedRequest(id);
@@ -720,6 +822,7 @@ export async function reopenRequest(
       throw ApiError.notFound('Maintenance request not found', 'requestNotFound');
     }
 
+    assertEngineerFaultAccess(actor, request);
     const requesterId = request.requesterId.toString();
     const isOwner = requesterId === actor.id;
     const isManager = actor.role === 'MAINTENANCE_MANAGER' || actor.role === 'SUPER_ADMIN';
@@ -764,6 +867,8 @@ export async function reopenRequest(
     request.reopenCount = (request.reopenCount ?? 0) + 1;
     request.status = 'REOPENED';
     await request.save({ session });
+    // Reopen keeps/restores the open fault; escalation stays cleared (FR-064).
+    await applyFaultTransition(session, request, 'REOPENED', faultTransitionActor(actor));
 
     if (wo.assignedTechnicianId) {
       await notify(

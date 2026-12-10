@@ -85,3 +85,28 @@ export function assertTransition(
     );
   }
 }
+
+/**
+ * Created-in-error SYSTEM transition (spec 003 FR-046 amended): a fault
+ * ticket whose critical finding was corrected/voided away closes from any
+ * open state. Scoped by the caller to fault-origin requests only — this
+ * is deliberately NOT a general SYSTEM → CLOSED rule in the table above.
+ * COMPLETED fault requests are not auto-closed (manager decides manually).
+ */
+export const CREATED_IN_ERROR_FROM_STATUSES: readonly RequestStatus[] = [
+  'SUBMITTED',
+  'UNDER_REVIEW',
+  'APPROVED',
+  'IN_PROGRESS',
+  'REOPENED',
+];
+
+export function assertCreatedInErrorTransition(from: RequestStatus): void {
+  if (!CREATED_IN_ERROR_FROM_STATUSES.includes(from)) {
+    throw ApiError.conflict(
+      `Request status cannot change from ${from} to CLOSED as created-in-error`,
+      'invalidRequestTransition',
+      { from, to: 'CLOSED', actor: 'SYSTEM' },
+    );
+  }
+}

@@ -8,10 +8,11 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { activityLogsApi } from '@/features/activity-logs/activityLogsApi';
+import { useAuth } from '@/features/auth/AuthContext';
 import { usersApi } from '@/features/users/usersApi';
 import { getErrorMessage } from '@/lib/api';
 import { resolveParams, tr } from '@/i18n/localize';
-import { enumLabel } from '@/lib/labels';
+import { actorRoleLabel, enumLabel } from '@/lib/labels';
 import { formatDate } from '@/lib/utils';
 import type { ActivityLogRecord } from '@/types/activityLogs';
 import { ACTIVITY_ENTITY_TYPES } from '@/types/activityLogs';
@@ -28,6 +29,10 @@ function endOfDay(value: string): string | undefined {
 
 export function ActivityLogsPage() {
   const { t } = useTranslation();
+  const { user } = useAuth();
+  // Manager audit read is checklist-scoped server-side (spec 003 T061);
+  // the actor directory (/users) is admin-only, so never call it as manager.
+  const isAdmin = user?.role === 'SUPER_ADMIN';
   const [page, setPage] = useState(1);
   const [entityType, setEntityType] = useState('ALL');
   const [actorId, setActorId] = useState('ALL');
@@ -50,6 +55,7 @@ export function ActivityLogsPage() {
   const actorsQuery = useQuery({
     queryKey: ['users', { activityLogActors: true }],
     queryFn: () => usersApi.list({ limit: 100 }),
+    enabled: isAdmin,
   });
 
   const logs = logsQuery.data?.data ?? [];
@@ -76,7 +82,7 @@ export function ActivityLogsPage() {
           <div className="min-w-0">
             <p className="truncate text-sm font-medium text-foreground"><bdi>{tr(entry.actor, 'name')}</bdi></p>
             <p className="truncate text-xs text-muted-foreground">
-              {entry.actor.role ? enumLabel('role', entry.actor.role) : t('common.none')}
+              {entry.actor.role || entry.actor.historical ? actorRoleLabel(entry.actor.role, entry.actor.historical) : t('common.none')}
               {entry.actor.email ? (
                 <>
                   {' · '}
@@ -163,8 +169,10 @@ export function ActivityLogsPage() {
               setPage(1);
             },
           },
-          {
-            id: 'actor',
+          ...(isAdmin
+            ? [
+                {
+                  id: 'actor',
             label: t('activityLogs.actor'),
             value: actorId,
             options: [
@@ -174,11 +182,13 @@ export function ActivityLogsPage() {
                 value: actor.id,
               })),
             ],
-            onChange: (value) => {
-              setActorId(value);
-              setPage(1);
-            },
-          },
+                  onChange: (value: string) => {
+                    setActorId(value);
+                    setPage(1);
+                  },
+                },
+              ]
+            : []),
         ]}
         toolbar={
           <>

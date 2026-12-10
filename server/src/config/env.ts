@@ -28,6 +28,7 @@ const envSchema = z.object({
   GEMINI_API_KEY: optionalString,
   GEMINI_MODEL: z.string().min(1).default('gemini-2.5-flash'),
   DEMO_MODE: booleanString,
+  MAINTENANCE_MODE: booleanString,
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -37,6 +38,34 @@ if (!parsed.success) {
     .map((issue) => `${issue.path.join('.') || 'env'}: ${issue.message}`)
     .join('; ');
   throw new Error(`Invalid environment configuration — ${details}`);
+}
+
+/**
+ * Spec 003 FR-057: DEMO_MODE=true in production is a misconfiguration.
+ * Demo-login is refused in production regardless; boot must say so loudly.
+ * Returns true when the warning was emitted.
+ */
+export function warnIfDemoModeInProduction(
+  config: { DEMO_MODE: boolean; IS_PRODUCTION: boolean },
+  logger: Pick<Console, 'warn'> = console,
+): boolean {
+  if (!config.DEMO_MODE || !config.IS_PRODUCTION) return false;
+  logger.warn(
+    '\n================================================================\n' +
+      '[campuscare] WARNING: DEMO_MODE=true while NODE_ENV=production.\n' +
+      '[campuscare] Demo login is REFUSED in production. Set DEMO_MODE=false\n' +
+      '[campuscare] in the production environment to silence this warning.\n' +
+      '================================================================\n',
+  );
+  return true;
+}
+
+/** Demo login is available only outside production with DEMO_MODE on. */
+export function isDemoLoginEnabled(config: {
+  DEMO_MODE: boolean;
+  IS_PRODUCTION: boolean;
+}): boolean {
+  return config.DEMO_MODE && !config.IS_PRODUCTION;
 }
 
 export const env = {
@@ -51,5 +80,3 @@ export const env = {
     .map((origin) => origin.trim())
     .filter(Boolean),
 } as const;
-
-export type Env = typeof env;

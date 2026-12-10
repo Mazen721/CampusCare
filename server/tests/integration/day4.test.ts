@@ -134,11 +134,11 @@ beforeAll(async () => {
 
   await seedDatabase({ silent: true });
 
+
   const roles: Role[] = [
     'SUPER_ADMIN',
     'MAINTENANCE_MANAGER',
     'TECHNICIAN',
-    'LOST_FOUND_OFFICER',
     'STUDENT_EMPLOYEE',
   ];
 
@@ -374,10 +374,15 @@ describe('Day 4 — Maintenance calendar (US10)', () => {
   });
 
   it.each([
-    ['an admin', 'SUPER_ADMIN', 'valid', 200],
-    ['a student', 'STUDENT_EMPLOYEE', 'valid', 403],
-    ['a manager with an inverted range', 'MAINTENANCE_MANAGER', 'inverted', 400],
-  ] as const)('handles %s', async (_scenario, role, range, status) => {
+    ['allows an admin with a valid range (200)', 'SUPER_ADMIN', 'valid', 200],
+    ['refuses a student (403)', 'STUDENT_EMPLOYEE', 'valid', 403],
+    [
+      'rejects a manager with an inverted range (400)',
+      'MAINTENANCE_MANAGER',
+      'inverted',
+      400,
+    ],
+  ] as const)('calendar endpoint %s', async (_scenario, role, range, status) => {
     const now = new Date();
     const rangeFrom = startOfDay(addMonths(now, -1));
     const rangeTo = startOfDay(addMonths(now, 1));

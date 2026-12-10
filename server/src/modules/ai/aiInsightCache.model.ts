@@ -2,7 +2,7 @@ import { Schema, model, models, type Model } from 'mongoose';
 import type { RequestLanguage } from '../../shared/utils/requestContext';
 
 /** Bump this whenever the insight prompt or stats shape changes materially. */
-export const AI_INSIGHTS_PROMPT_VERSION = 2;
+export const AI_INSIGHTS_PROMPT_VERSION = 3;
 
 export type InsightScope = 'MAINTENANCE' | 'ADMIN';
 

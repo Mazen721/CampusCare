@@ -78,7 +78,7 @@ async function uploadToLocalDisk(
 }
 
 /**
- * Uploads request/claim/report images. Cloudinary is used when configured;
+ * Uploads maintenance request images. Cloudinary is used when configured;
  * otherwise development and test environments write to `server/uploads/`.
  */
 export async function uploadImages(

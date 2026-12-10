@@ -55,7 +55,7 @@ export function TechniciansPage() {
               <span className="truncate font-medium text-foreground">
                 <bdi>{tr(tech, 'name') || tech.name}</bdi>
               </span>
-              {tech.matchesCategory && (
+              {tech.fitsCategory && (
                 <Badge variant="default" className="text-[10px] py-0 px-1.5 bg-amber-500 hover:bg-amber-600">
                   {t('technicians.matchBadge')}
                 </Badge>

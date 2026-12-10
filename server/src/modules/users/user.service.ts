@@ -168,6 +168,17 @@ export async function updateUser(
   if (input.departmentAr !== undefined) user.departmentAr = input.departmentAr;
   if (input.contactPhone !== undefined) user.contactPhone = input.contactPhone;
 
+  // Spec 003 FR-062: converting an account to ENGINEER (or editing an
+  // engineer) must never leave it without its Arabic display name.
+  const nextRole = input.role ?? user.role;
+  const nextNameAr = input.nameAr !== undefined ? input.nameAr : user.nameAr;
+  if (nextRole === 'ENGINEER' && !nextNameAr?.trim()) {
+    throw ApiError.badRequest(
+      'Arabic name (nameAr) is required for engineer accounts',
+      'engineerNameArRequired',
+    );
+  }
+
   if (input.role !== undefined) {
     user.role = input.role;
   }

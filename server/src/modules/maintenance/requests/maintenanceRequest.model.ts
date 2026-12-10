@@ -2,9 +2,11 @@ import { Schema, model, models, type Model, type Types } from 'mongoose';
 import {
   MAINTENANCE_CATEGORIES,
   PRIORITIES,
+  REQUEST_ORIGIN_TYPES,
   REQUEST_STATUSES,
   type MaintenanceCategory,
   type Priority,
+  type RequestOriginType,
   type RequestStatus,
 } from '../../../config/constants';
 import {
@@ -33,6 +35,9 @@ export interface IMaintenanceRequest {
   reviewNotes?: string;
   reviewNotesAr?: string;
   currentWorkOrderId?: Types.ObjectId;
+  /** Spec 003 T029: STANDARD unless raised from a checklist/manual fault. */
+  originType: RequestOriginType;
+  faultReportId?: Types.ObjectId;
   reopenCount: number;
   createdAt: Date;
   updatedAt: Date;
@@ -62,6 +67,13 @@ const maintenanceRequestSchema = new Schema<IMaintenanceRequest>(
     reviewNotes: { type: String, trim: true, maxlength: 2000 },
     reviewNotesAr: { type: String, trim: true, maxlength: 2000 },
     currentWorkOrderId: { type: Schema.Types.ObjectId, ref: 'WorkOrder' },
+    originType: {
+      type: String,
+      required: true,
+      enum: REQUEST_ORIGIN_TYPES,
+      default: 'STANDARD',
+    },
+    faultReportId: { type: Schema.Types.ObjectId, ref: 'FaultReport' },
     reopenCount: { type: Number, default: 0, min: 0 },
   },
   { timestamps: true, versionKey: false },
@@ -71,6 +83,7 @@ maintenanceRequestSchema.index({ requestNumber: 1 }, { unique: true });
 maintenanceRequestSchema.index({ requesterId: 1, createdAt: -1 });
 maintenanceRequestSchema.index({ status: 1, priority: 1, createdAt: -1 });
 maintenanceRequestSchema.index({ locationId: 1 });
+maintenanceRequestSchema.index({ originType: 1, status: 1, createdAt: -1 });
 
 export const MaintenanceRequest =
   (models.MaintenanceRequest as Model<IMaintenanceRequest> | undefined) ??

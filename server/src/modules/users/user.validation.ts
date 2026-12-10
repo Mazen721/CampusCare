@@ -34,17 +34,25 @@ const technicianFields = {
   availability: z.enum(TECHNICIAN_AVAILABILITIES).optional(),
 };
 
-export const createUserSchema = z.object({
-  name,
-  nameAr: optionalText(120),
-  email,
-  password,
-  role: z.enum(ROLES),
-  department: optionalText(120),
-  departmentAr: optionalText(120),
-  contactPhone: optionalText(40),
-  ...technicianFields,
-});
+export const createUserSchema = z
+  .object({
+    name,
+    nameAr: optionalText(120),
+    email,
+    password,
+    role: z.enum(ROLES),
+    department: optionalText(120),
+    departmentAr: optionalText(120),
+    contactPhone: optionalText(40),
+    ...technicianFields,
+  })
+  // Spec 003 FR-062: an ENGINEER account must carry its Arabic display
+  // name at provisioning (print stamps); no blank-stamp fallback for new
+  // accounts. Provisioning itself is Admin-only (user routes).
+  .refine((value) => value.role !== 'ENGINEER' || Boolean(value.nameAr?.trim()), {
+    message: 'Arabic name (nameAr) is required for engineer accounts',
+    path: ['nameAr'],
+  });
 
 export const updateUserSchema = z
   .object({

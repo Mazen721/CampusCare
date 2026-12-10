@@ -9,8 +9,9 @@ import { getRequestLang } from '../../../shared/utils/requestContext';
 import { paginate, parsePagination } from '../../../shared/utils/paginate';
 import { withTransaction } from '../../../shared/utils/withTransaction';
 import { User } from '../../auth/user.model';
+import { applyFaultTransition } from '../../checklist/fault.service';
 import { MaintenanceRequest } from '../requests/maintenanceRequest.model';
-import { WorkOrder, type IWorkOrder, type TechnicianNote } from './workOrder.model';
+import { WorkOrder, type IWorkOrder } from './workOrder.model';
 import type {
   AddNoteInput,
   AssignWorkOrderInput,
@@ -22,6 +23,8 @@ import type {
 export interface WorkOrderActor {
   id: string;
   role: Role;
+  name?: string;
+  nameAr?: string;
 }
 
 export interface SerializedTechnicianNote {
@@ -278,10 +281,8 @@ export async function assignWorkOrder(
 
     await wo.save({ session });
 
-    // Notify technicians
     if (isReassignment && previousTechnicianId) {
-      // Notify old technician
-      await notify(
+        await notify(
         [new Types.ObjectId(previousTechnicianId)],
         {
           type: 'WORK_ORDER_REASSIGNED',
@@ -297,8 +298,7 @@ export async function assignWorkOrder(
         session,
       );
 
-      // Notify new technician
-      await notify(
+        await notify(
         [technician._id],
         {
           type: 'WORK_ORDER_ASSIGNED',
@@ -408,7 +408,6 @@ export async function startWorkOrder(
 
     await wo.save({ session });
 
-    // Sync maintenance request if reactive
     if (wo.maintenanceRequestId) {
       const request = await MaintenanceRequest.findById(wo.maintenanceRequestId).session(session);
       if (request) {
@@ -516,16 +515,22 @@ export async function completeWorkOrder(
 
     await wo.save({ session });
 
-    // Sync maintenance request if reactive
     if (wo.maintenanceRequestId) {
       const request = await MaintenanceRequest.findById(wo.maintenanceRequestId).session(session);
       if (request) {
         assertRequestTransition(request.status, 'COMPLETED', 'SYSTEM');
         request.status = 'COMPLETED';
         await request.save({ session });
+        // Completion clears fault escalation; the fault stays open for
+        // occurrence appends until confirmation/closure (FR-047/FR-064).
+        await applyFaultTransition(session, request, 'COMPLETED', {
+          id: actor.id,
+          name: actor.name ?? actor.role,
+          nameAr: actor.nameAr,
+          role: actor.role,
+        });
 
-        // Notify requester that work is complete and ask them to confirm resolution
-        await notify(
+            await notify(
           [request.requesterId],
           {
             type: 'REQUEST_COMPLETED',
@@ -536,7 +541,10 @@ export async function completeWorkOrder(
             params: { workOrderCode: wo.workOrderNumber },
             relatedEntityType: 'MaintenanceRequest',
             relatedEntityId: request._id,
-            linkUrl: `/maintenance/requests/${request._id.toString()}`,
+            linkUrl:
+              request.originType !== 'STANDARD' && request.faultReportId
+                ? `/checklist/faults/${request.faultReportId.toString()}`
+                : `/maintenance/requests/${request._id.toString()}`,
           },
           session,
         );
@@ -590,7 +598,6 @@ export async function cancelWorkOrder(
 
     await wo.save({ session });
 
-    // Sync reactive request back to UNDER_REVIEW
     if (wo.sourceType === 'REACTIVE' && wo.maintenanceRequestId) {
       const request = await MaintenanceRequest.findById(wo.maintenanceRequestId).session(session);
       if (request) {
@@ -598,8 +605,7 @@ export async function cancelWorkOrder(
         request.status = 'UNDER_REVIEW';
         await request.save({ session });
 
-        // Notify managers that the reactive work order was cancelled
-        const managers = await User.find({
+            const managers = await User.find({
           role: 'MAINTENANCE_MANAGER',
           isActive: true,
         })

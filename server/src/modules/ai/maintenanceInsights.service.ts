@@ -44,23 +44,21 @@ const ADMIN_SYSTEM_INSTRUCTION =
   'You are the chief campus operations & governance analyst briefing the ' +
   'Super Administrator of CampusCare in a clear, scannable executive tone. ' +
   'You receive cross-platform data across users, technicians, campus ' +
-  'buildings, maintenance requests/work orders, preventive plans, lost & ' +
-  'found reports, match suggestions, ownership claims, and audit logs. Use ' +
-  'only supplied data; never invent facts or people. Do NOT recite basic ' +
-  'platform headcounts or report totals already visible on the dashboard, and ' +
-  'NEVER include raw English enum tokens (such as BUSY, OFF_DUTY, ' +
-  'PENDING_REVIEW, APPROVED, or IN_PROGRESS) inside prose — express states ' +
-  'naturally in the target language. Keep each bullet to one crisp, ' +
-  'easy-to-read sentence (12 to 25 words, max 200 characters, avoid dense ' +
-  'parentheticals) citing concrete codes (MR-*, WO-*, LF-*, CLM-*), ' +
-  'buildings, and people only where they clarify action. Return a JSON object ' +
-  'with exactly four arrays of strings: observations (key cross-module ' +
-  'priorities), repeatedPatterns (campus building hotspots, lost & found ' +
-  'clusters, or technician capacity bottlenecks), operationalRisks (overdue ' +
-  'work orders, ungenerated preventive plans, or stalled matches/claims and ' +
-  'their consequence), and preventiveRecommendations (concrete "Owner -> Action" ' +
-  'next steps across maintenance and lost & found). Return raw JSON only, ' +
-  'without markdown fences.';
+  'buildings, maintenance requests/work orders, preventive plans, and ' +
+  'audit logs. Use only supplied data; never invent facts or people. Do ' +
+  'NOT recite basic platform headcounts or report totals already visible ' +
+  'on the dashboard, and NEVER include raw English enum tokens (such as ' +
+  'BUSY, OFF_DUTY, PENDING_REVIEW, APPROVED, or IN_PROGRESS) inside prose ' +
+  '— express states naturally in the target language. Keep each bullet ' +
+  'to one crisp, easy-to-read sentence (12 to 25 words, max 200 ' +
+  'characters, avoid dense parentheticals) citing concrete codes (MR-*, ' +
+  'WO-*), buildings, and people only where they clarify action. Return a ' +
+  'JSON object with exactly four arrays of strings: observations (key ' +
+  'cross-module priorities), repeatedPatterns (campus building hotspots ' +
+  'or technician capacity bottlenecks), operationalRisks (overdue work ' +
+  'orders or ungenerated preventive plans and their consequence), and ' +
+  'preventiveRecommendations (concrete "Owner -> Action" next steps for ' +
+  'maintenance operations). Return raw JSON only, without markdown fences.';
 
 export type InsightGenerator = (
   prompt: string,

@@ -45,6 +45,11 @@ export function createUserFormSchema(t: TFunction, isEditing: boolean) {
         .email(t('validation.email'))
         .max(254),
       password: z.string().optional(),
+      nameAr: z
+        .string()
+        .trim()
+        .max(120, t('validation.maxChars', { field: t('users.nameAr'), max: 120 }))
+        .optional(),
       role: z.enum(ROLES),
       department: z
         .string()
@@ -69,6 +74,14 @@ export function createUserFormSchema(t: TFunction, isEditing: boolean) {
       availability: z.enum(TECHNICIAN_AVAILABILITIES),
     })
     .superRefine((values, context) => {
+      // Spec 003 FR-062: engineer accounts require the Arabic display name.
+      if (values.role === 'ENGINEER' && !values.nameAr?.trim()) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['nameAr'],
+          message: t('validation.engineerNameArRequired'),
+        });
+      }
       if (isEditing) return;
       if (!values.password) {
         context.addIssue({
@@ -91,6 +104,7 @@ export type UserFormValues = z.infer<UserFormSchema>;
 
 const EMPTY_VALUES: UserFormValues = {
   name: '',
+  nameAr: '',
   email: '',
   password: '',
   role: 'STUDENT_EMPLOYEE',
@@ -134,6 +148,7 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
       user
         ? {
             name: user.name,
+            nameAr: user.nameAr ?? '',
             email: user.email,
             password: '',
             role: user.role,
@@ -153,6 +168,7 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
       const isTech = values.role === 'TECHNICIAN';
       const shared = {
         name: values.name,
+        nameAr: values.nameAr?.trim() || undefined,
         email: values.email,
         role: values.role,
         department: values.department?.trim() || undefined,
@@ -219,6 +235,22 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
                 dir="ltr"
                 aria-invalid={Boolean(errors.name)}
                 {...register('name')}
+              />
+            </FormField>
+
+            <FormField
+              id="user-name-ar"
+              label={t('users.nameAr')}
+              hint={selectedRole === 'ENGINEER' ? t('users.nameArEngineerHint') : undefined}
+              error={errors.nameAr?.message}
+              required={selectedRole === 'ENGINEER'}
+            >
+              <Input
+                id="user-name-ar"
+                placeholder={t('users.nameArPlaceholder')}
+                dir="rtl"
+                aria-invalid={Boolean(errors.nameAr)}
+                {...register('nameAr')}
               />
             </FormField>
 

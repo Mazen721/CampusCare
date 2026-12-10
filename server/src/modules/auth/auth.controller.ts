@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { env, isDemoLoginEnabled } from '../../config/env';
 import { ApiError } from '../../shared/utils/ApiError';
 import { asyncHandler } from '../../shared/utils/asyncHandler';
 import {
@@ -22,6 +23,10 @@ export const demoLogin = asyncHandler(async (req: Request, res: Response) => {
   const { role } = req.body as DemoLoginInput;
   const result = await demoLoginService(role);
   res.status(200).json(result);
+});
+
+export const demoLoginStatus = asyncHandler(async (_req: Request, res: Response) => {
+  res.status(200).json({ enabled: isDemoLoginEnabled(env) });
 });
 
 export const me = asyncHandler(async (req: Request, res: Response) => {

@@ -87,7 +87,3 @@ export function assertWorkOrderTransition(
     );
   }
 }
-
-// Aliases for convenience matching request.sm.ts
-export const isTransitionAllowed = isWorkOrderTransitionAllowed;
-export const assertTransition = assertWorkOrderTransition;

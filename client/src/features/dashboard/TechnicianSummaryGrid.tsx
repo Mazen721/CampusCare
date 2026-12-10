@@ -69,15 +69,7 @@ export function TechnicianSummaryGrid({
 
   return (
     <section aria-label={t('nav.groupOverview')} className="grid gap-6 lg:grid-cols-12">
-      <article className="relative flex flex-col justify-between overflow-hidden rounded-2xl border border-border/80 bg-card p-6 lg:col-span-7">
-        <span
-          aria-hidden="true"
-          className={cn(
-            'absolute inset-x-0 top-0 h-[3px]',
-            spotlightTask?.overdue ? 'bg-destructive' : 'bg-primary',
-          )}
-        />
-
+      <article className="relative flex flex-col justify-between overflow-hidden rounded-3xl border border-border/70 bg-card p-6 shadow-card lg:col-span-7">
         {spotlightTask && locationParts ? (
           <>
             <div className="space-y-3.5">
@@ -113,7 +105,7 @@ export function TechnicianSummaryGrid({
                 </div>
               </div>
 
-              <h2 dir="auto" className="text-lg font-bold leading-snug text-foreground">
+              <h2 dir="auto" className="text-2xl font-black leading-snug text-foreground">
                 {tr(spotlightTask, 'title')}
               </h2>
 
@@ -209,7 +201,7 @@ export function TechnicianSummaryGrid({
         )}
       </article>
 
-      <article className="flex flex-col justify-between rounded-2xl border border-border/80 bg-card p-6 lg:col-span-5">
+      <article className="flex flex-col justify-between rounded-3xl border border-border/70 bg-card p-6 shadow-card lg:col-span-5">
         <div>
           <h2 className="text-base font-bold text-foreground">
             {t('dashboard.simpleShiftSummaryTitle')}

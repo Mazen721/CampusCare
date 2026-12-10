@@ -59,8 +59,20 @@ export function RequestQueuePage() {
           >
             {tr(request, 'title')}
           </Link>
-          <p className="mt-0.5 text-xs text-muted-foreground">
+          <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <span dir="ltr">{request.requestNumber}</span>
+            {request.fault ? (
+              <Link
+                to={`/checklist/faults/${request.fault.faultReportId}`}
+                className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-black text-rose-800 hover:bg-rose-200"
+              >
+                <span dir="ltr">{request.fault.faultNumber}</span>
+                {request.fault.occurrenceCount > 1
+                  ? ` · ${t('checklist.faultOccurrencesCount', { count: request.fault.occurrenceCount })}`
+                  : ''}
+                {` · ${t('checklist.faultAgeHours', { count: request.fault.ageHours })}`}
+              </Link>
+            ) : null}
           </p>
         </div>
       ),

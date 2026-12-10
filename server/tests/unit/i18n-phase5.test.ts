@@ -54,40 +54,37 @@ describe('Phase 5: Server I18n Infrastructure', () => {
       return { req, res };
     }
 
-    it('parses en from Accept-Language and sets req.lang and context', () => {
-      const { req, res } = createMockReqRes('en-US,en;q=0.9');
+    it.each([
+      {
+        name: 'parses en from Accept-Language and sets req.lang and context',
+        header: 'en-US,en;q=0.9',
+        expected: 'en',
+      },
+      {
+        name: 'parses ar from Accept-Language and sets req.lang and context',
+        header: 'ar-EG,ar;q=0.9',
+        expected: 'ar',
+      },
+      {
+        name: 'defaults to ar when Accept-Language is unsupported',
+        header: 'fr-FR,fr;q=0.9',
+        expected: 'ar',
+      },
+      {
+        name: 'defaults to ar when Accept-Language is missing',
+        header: undefined,
+        expected: 'ar',
+      },
+    ])('$name', ({ header, expected }) => {
+      const { req, res } = createMockReqRes(header);
       let capturedLang: string | undefined;
 
       languageMiddleware(req, res, () => {
         capturedLang = req.lang;
-        expect(getRequestLang()).toBe('en');
+        expect(getRequestLang()).toBe(expected);
       });
 
-      expect(capturedLang).toBe('en');
-    });
-
-    it('parses ar from Accept-Language and sets req.lang and context', () => {
-      const { req, res } = createMockReqRes('ar-EG,ar;q=0.9');
-      let capturedLang: string | undefined;
-
-      languageMiddleware(req, res, () => {
-        capturedLang = req.lang;
-        expect(getRequestLang()).toBe('ar');
-      });
-
-      expect(capturedLang).toBe('ar');
-    });
-
-    it('defaults to ar when Accept-Language is missing or unsupported', () => {
-      const { req, res } = createMockReqRes('fr-FR,fr;q=0.9');
-      let capturedLang: string | undefined;
-
-      languageMiddleware(req, res, () => {
-        capturedLang = req.lang;
-        expect(getRequestLang()).toBe('ar');
-      });
-
-      expect(capturedLang).toBe('ar');
+      expect(capturedLang).toBe(expected);
     });
   });
 
@@ -108,22 +105,29 @@ describe('Phase 5: Server I18n Infrastructure', () => {
       expect(err.params).toEqual({ status: 'UNKNOWN' });
     });
 
-    it('factory notFound defaults to notFound key if omitted', () => {
-      const err = ApiError.notFound('Resource not found');
-      expect(err.statusCode).toBe(404);
-      expect(err.messageKey).toBe('notFound');
-    });
-
-    it('factory unauthorized defaults to unauthorized key', () => {
-      const err = ApiError.unauthorized('Please log in');
-      expect(err.statusCode).toBe(401);
-      expect(err.messageKey).toBe('unauthorized');
-    });
-
-    it('factory forbidden defaults to forbidden key', () => {
-      const err = ApiError.forbidden('Forbidden action');
-      expect(err.statusCode).toBe(403);
-      expect(err.messageKey).toBe('forbidden');
+    it.each([
+      {
+        name: 'factory notFound defaults to notFound key if omitted',
+        make: () => ApiError.notFound('Resource not found'),
+        statusCode: 404,
+        messageKey: 'notFound',
+      },
+      {
+        name: 'factory unauthorized defaults to unauthorized key',
+        make: () => ApiError.unauthorized('Please log in'),
+        statusCode: 401,
+        messageKey: 'unauthorized',
+      },
+      {
+        name: 'factory forbidden defaults to forbidden key',
+        make: () => ApiError.forbidden('Forbidden action'),
+        statusCode: 403,
+        messageKey: 'forbidden',
+      },
+    ])('$name', ({ make, statusCode, messageKey }) => {
+      const err = make();
+      expect(err.statusCode).toBe(statusCode);
+      expect(err.messageKey).toBe(messageKey);
     });
   });
 

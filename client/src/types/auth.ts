@@ -1,28 +1,24 @@
 export const ROLES = [
   'SUPER_ADMIN',
   'MAINTENANCE_MANAGER',
+  'ENGINEER',
   'TECHNICIAN',
-  'LOST_FOUND_OFFICER',
   'STUDENT_EMPLOYEE',
 ] as const;
 
 export type Role = (typeof ROLES)[number];
 
-export const ROLE_LABELS: Record<Role, string> = {
-  SUPER_ADMIN: 'Super Admin',
-  MAINTENANCE_MANAGER: 'Maintenance Manager',
-  TECHNICIAN: 'Technician',
-  LOST_FOUND_OFFICER: 'Lost & Found Officer',
-  STUDENT_EMPLOYEE: 'Student / Employee',
-};
+/** Roles allowed into the daily-checklist module (spec 003 FR-001). */
+export const CHECKLIST_ROLES: Role[] = [
+  'ENGINEER',
+  'MAINTENANCE_MANAGER',
+  'SUPER_ADMIN',
+];
 
-export const ROLE_SHORT_LABELS: Record<Role, string> = {
-  SUPER_ADMIN: 'Admin',
-  MAINTENANCE_MANAGER: 'Manager',
-  TECHNICIAN: 'Technician',
-  LOST_FOUND_OFFICER: 'Officer',
-  STUDENT_EMPLOYEE: 'Student',
-};
+/** Post-login landing per role (spec 003 FR-061: engineers land on today). */
+export function landingPathForRole(role: Role): string {
+  return role === 'ENGINEER' ? '/checklist/today' : '/dashboard';
+}
 
 export type TechnicianAvailability = 'AVAILABLE' | 'BUSY' | 'OFF_DUTY';
 

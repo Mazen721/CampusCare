@@ -1,7 +1,6 @@
 import { CheckCircle2, Eye, Repeat2, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, CardContent } from '@/components/ui/card';
 import { cn, formatNumber } from '@/lib/utils';
 import type { InsightContent } from '@/types/insights';
 
@@ -138,37 +137,3 @@ export function InsightSections({ insights, compact = false }: InsightSectionsPr
   );
 }
 
-interface InsightReadOnlyCardProps {
-  period: string;
-  generatedAt: string;
-  rangeLabel: string;
-  insights: InsightContent;
-  actions?: ReactNode;
-}
-
-export function InsightReadOnlyCard({
-  period,
-  generatedAt,
-  rangeLabel,
-  insights,
-  actions,
-}: InsightReadOnlyCardProps) {
-  const { t } = useTranslation();
-
-  return (
-    <Card className="rounded-xl border-border/80 bg-card shadow-xs">
-      <CardContent className="space-y-4 p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p className="text-sm font-semibold text-primary">{t('ai.insights')}</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {period} · {rangeLabel} · {generatedAt}
-            </p>
-          </div>
-          {actions}
-        </div>
-        <InsightSections insights={insights} />
-      </CardContent>
-    </Card>
-  );
-}

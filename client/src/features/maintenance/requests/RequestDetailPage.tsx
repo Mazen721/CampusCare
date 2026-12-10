@@ -40,6 +40,9 @@ function backTarget(role: string | undefined): { to: string; labelKey: string } 
   if (role === 'TECHNICIAN') {
     return { to: '/work-orders', labelKey: 'requests.backToWorkOrders' };
   }
+  if (role === 'ENGINEER') {
+    return { to: '/checklist/faults', labelKey: 'checklist.faultBackToList' };
+  }
   return { to: '/maintenance/requests', labelKey: 'requests.backToMyRequests' };
 }
 
@@ -191,9 +194,15 @@ export function RequestDetailPage() {
           <RequestDescriptionCard request={request} />
           <RequestReviewCard request={request} />
           <RequestWorkOrderCard request={request} />
-          {request.status === 'CLOSED' && (
-            <FeedbackCard request={request} isOwner={isOwner} />
-          )}
+          {request.status === 'CLOSED' &&
+            (!request.originType || request.originType === 'STANDARD') && (
+              <FeedbackCard request={request} isOwner={isOwner} />
+            )}
+          {request.originType && request.originType !== 'STANDARD' ? (
+            <p className="rounded-2xl bg-muted/50 p-3.5 text-xs font-semibold text-muted-foreground">
+              {t('checklist.faultFeedbackExcludedNote')}
+            </p>
+          ) : null}
         </div>
 
         <div className="space-y-6">

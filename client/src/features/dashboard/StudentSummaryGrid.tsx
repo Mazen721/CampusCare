@@ -1,175 +1,80 @@
-import {
-  PackagePlus,
-  PackageSearch,
-  Plus,
-  Search,
-  ShieldCheck,
-  Wrench,
-  type LucideIcon,
-} from 'lucide-react';
+import { ArrowRight, ClipboardList, Plus, Wrench } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { formatNumber } from '@/lib/utils';
 import type { StudentDashboard as StudentDashboardData } from '@/types/dashboard';
 import type { RequestStatus } from '@/types/meta';
 
-const ACTIVE_STATUSES: RequestStatus[] = [
-  'SUBMITTED',
-  'UNDER_REVIEW',
-  'APPROVED',
-  'IN_PROGRESS',
-  'REOPENED',
-];
+const ACTIVE_STATUSES: RequestStatus[] = ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'IN_PROGRESS', 'REOPENED'];
 
-type CardTone = 'navy' | 'gold' | 'emerald';
-
-interface SelfServiceCardSpec {
-  key: string;
-  tone: CardTone;
-  icon: LucideIcon;
-  statusPill: string;
-  title: string;
-  description: string;
-  ctaLabel: string;
-  ctaIcon: LucideIcon;
-  to: string;
-  primaryCta?: boolean;
-}
-
-const TONE_STYLES: Record<CardTone, { iconChip: string; statusPill: string }> = {
-  navy: {
-    iconChip: 'bg-primary/[0.08] text-primary',
-    statusPill: 'border-primary/15 bg-secondary/70 text-foreground',
-  },
-  gold: {
-    iconChip: 'bg-amber-500/[0.12] text-amber-800',
-    statusPill: 'border-amber-500/30 bg-amber-500/[0.12] text-amber-800',
-  },
-  emerald: {
-    iconChip: 'bg-emerald-500/10 text-emerald-700',
-    statusPill: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700',
-  },
-};
-
-interface StudentSummaryGridProps {
-  data: StudentDashboardData;
-}
-
-/**
- * Row 1 of the Student / Employee self-service portal: three spacious action cards
- * for reporting maintenance issues, logging lost/found items, and browsing claims.
- */
-export function StudentSummaryGrid({ data }: StudentSummaryGridProps) {
+/** FR-032 student Row 1: exactly Report issue + My requests (lg 2-col, stacked mobile). */
+export function StudentSummaryGrid({ data }: { data: StudentDashboardData }) {
   const { t } = useTranslation();
-
   const activeRequests = ACTIVE_STATUSES.reduce(
     (sum, status) => sum + (data.requests.byStatus[status] ?? 0),
     0,
   );
-
-  const cards: SelfServiceCardSpec[] = [
-    {
-      key: 'report-maintenance',
-      tone: 'navy',
-      icon: Wrench,
-      statusPill: t('dashboard.studentActiveRequestsCount', {
-        count: activeRequests,
-      }),
-      title: t('dashboard.studentCardMaintenanceTitle'),
-      description: t('dashboard.studentCardMaintenanceDesc'),
-      ctaLabel: t('dashboard.studentCardMaintenanceCta'),
-      ctaIcon: Plus,
-      to: '/maintenance/requests/new',
-      primaryCta: true,
-    },
-    {
-      key: 'report-lost-found',
-      tone: 'gold',
-      icon: PackageSearch,
-      statusPill: t('dashboard.studentSubmittedReportsCount', {
-        count: data.reports.total,
-      }),
-      title: t('dashboard.studentCardReportTitle'),
-      description: t('dashboard.studentCardReportDesc'),
-      ctaLabel: t('dashboard.studentCardReportCta'),
-      ctaIcon: PackagePlus,
-      to: '/lost-found/report',
-    },
-    {
-      key: 'browse-claims',
-      tone: 'emerald',
-      icon: ShieldCheck,
-      statusPill: t('dashboard.studentClaimsCount', {
-        count: data.claims.total,
-      }),
-      title: t('dashboard.studentCardClaimsTitle'),
-      description: t('dashboard.studentCardClaimsDesc'),
-      ctaLabel: t('dashboard.studentCardClaimsCta'),
-      ctaIcon: Search,
-      to: '/lost-found',
-    },
-  ];
+  const latest = data.requests.recent[0];
 
   return (
-    <section aria-label={t('nav.groupOverview')} className="grid gap-5 lg:grid-cols-3">
-      {cards.map((card) => {
-        const Icon = card.icon;
-        const CtaIcon = card.ctaIcon;
-        const style = TONE_STYLES[card.tone];
-
-        return (
-          <article
-            key={card.key}
-            className="flex flex-col justify-between rounded-2xl border border-border/80 bg-card p-6 transition-colors hover:border-primary/35"
+    <section aria-label={t('nav.groupOverview')} className="grid gap-5 lg:grid-cols-2">
+      <article className="bg-hero-navy relative overflow-hidden rounded-3xl p-6 text-white shadow-hero sm:p-7">
+        <div className="relative flex h-full flex-col justify-between gap-6">
+          <div>
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-bold">
+              <span className="h-1.5 w-1.5 rounded-full bg-mnu-gold" aria-hidden="true" />
+              {t('dashboard.studentActiveRequestsCount', { count: activeRequests })}
+            </span>
+            <h2 className="mt-4 max-w-md text-2xl font-black leading-snug sm:text-[1.7rem]">
+              {t('dashboard.studentCardMaintenanceTitle')}
+            </h2>
+            <p className="mt-2 max-w-md text-sm leading-relaxed text-white/70">
+              {t('dashboard.studentCardMaintenanceDesc')}
+            </p>
+          </div>
+          <Link
+            to="/maintenance/requests/new"
+            className="inline-flex min-h-12 w-fit items-center gap-2 rounded-full bg-mnu-gold px-5 py-3 text-sm font-black text-mnu-navy shadow-float transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.98]"
           >
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span
-                  className={cn(
-                    'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl',
-                    style.iconChip,
-                  )}
-                >
-                  <Icon className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
-                </span>
+            <Plus className="h-5 w-5" strokeWidth={2.4} aria-hidden="true" />
+            {t('dashboard.studentCardMaintenanceCta')}
+          </Link>
+        </div>
+        <Wrench className="pointer-events-none absolute -bottom-8 end-4 h-36 w-36 text-white/[0.07]" strokeWidth={1.2} aria-hidden="true" />
+      </article>
 
-                <span
-                  className={cn(
-                    'rounded-full border px-3 py-1 text-xs font-semibold tabular-nums',
-                    style.statusPill,
-                  )}
-                >
-                  {card.statusPill}
-                </span>
-              </div>
-
-              <h2 className="pt-1 text-base font-bold text-foreground">{card.title}</h2>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                {card.description}
-              </p>
-            </div>
-
-            <div className="mt-5 pt-2">
-              <Button
-                asChild
-                variant={card.primaryCta ? 'default' : 'outline'}
-                className={cn(
-                  'h-10 w-full gap-1.5 rounded-xl text-xs font-bold',
-                  card.primaryCta
-                    ? 'bg-primary text-primary-foreground hover:bg-[hsl(var(--mnu-navy-hover))] active:bg-[hsl(var(--mnu-navy-active))]'
-                    : 'border-border/80 bg-card text-foreground hover:bg-secondary/60',
-                )}
-              >
-                <Link to={card.to}>
-                  <CtaIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>{card.ctaLabel}</span>
-                </Link>
-              </Button>
-            </div>
-          </article>
-        );
-      })}
+      <article className="flex flex-col justify-between rounded-3xl border border-border/70 bg-card p-6 shadow-card sm:p-7">
+        <div>
+          <div className="flex items-start justify-between gap-3">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-100 text-teal-700">
+              <ClipboardList className="h-6 w-6" strokeWidth={1.9} aria-hidden="true" />
+            </span>
+            <span className="rounded-full border border-teal-600/25 bg-teal-50 px-3 py-1 text-xs font-bold text-teal-800">
+              {t('dashboard.studentActiveRequestsCount', { count: activeRequests })}
+            </span>
+          </div>
+          <h2 className="mt-4 text-2xl font-black leading-snug text-foreground">{t('nav.myRequests')}</h2>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            {latest
+              ? t('dashboard.studentLatestRequestHint', {
+                  code: latest.requestNumber,
+                  total: formatNumber(data.requests.total),
+                })
+              : t('dashboard.noRecentRequestsDesc')}
+          </p>
+          <p className="mt-4 text-4xl font-black tabular-nums text-mnu-navy">
+            {formatNumber(activeRequests)}
+            <span className="ms-2 text-sm font-bold text-muted-foreground">{t('dashboard.activeRequests')}</span>
+          </p>
+        </div>
+        <Link
+          to="/maintenance/requests"
+          className="mt-6 inline-flex min-h-12 w-fit items-center gap-2 rounded-full bg-mnu-navy px-5 py-3 text-sm font-black text-white transition hover:bg-mnu-navy-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mnu-gold active:scale-[0.98]"
+        >
+          {t('dashboard.studentMyRequestsCta')}
+          <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+        </Link>
+      </article>
     </section>
   );
 }

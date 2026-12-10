@@ -2,17 +2,18 @@
   "name": "campuscare",
   "version": "1.0.0",
   "private": true,
-  "description": "CampusCare — university maintenance and lost & found operations platform",
+  "description": "CampusCare — Maintenance & Daily Follow-up System (منظومة الصيانة والمتابعة اليومية) for Mansoura National University",
   "workspaces": [
     "server",
     "client"
   ],
   "scripts": {
     "dev": "concurrently -n server,client -c green,cyan \"npm run dev -w server\" \"npm run dev -w client\"",
-    "build": "npm run build -w server && npm run build -w client",
+    "build": "npm run check:zero-trace && npm run build -w server && npm run build -w client",
     "typecheck": "npm run typecheck -w server && npm run typecheck -w client",
-    "test": "npm run test -w server",
-    "seed": "npm run seed -w server"
+    "test": "node --test scripts/check-zero-trace.test.mjs && npm run check:zero-trace && npm run test -w server",
+    "seed": "npm run seed -w server",
+    "check:zero-trace": "node scripts/check-zero-trace.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

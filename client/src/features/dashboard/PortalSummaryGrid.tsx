@@ -18,7 +18,6 @@ type AccentTone = NonNullable<PortalSummaryMetric['accent']>;
 const ACCENT_STYLES: Record<
   AccentTone,
   {
-    topBar: string;
     iconChip: string;
     progressFill: string;
     labelClass: string;
@@ -27,32 +26,28 @@ const ACCENT_STYLES: Record<
   }
 > = {
   navy: {
-    topBar: 'bg-primary',
-    iconChip: 'bg-primary/[0.08] text-primary',
+    iconChip: 'bg-sky-100 text-sky-700',
     progressFill: 'bg-primary',
     labelClass: 'font-medium text-muted-foreground',
     valueClass: 'text-foreground',
     hintClass: 'text-muted-foreground',
   },
   gold: {
-    topBar: 'bg-[hsl(var(--mnu-gold))]',
-    iconChip: 'bg-amber-500/[0.12] text-amber-800',
+    iconChip: 'bg-mnu-gold-tint text-mnu-gold-ink',
     progressFill: 'bg-amber-600',
     labelClass: 'font-medium text-muted-foreground',
     valueClass: 'text-foreground',
     hintClass: 'text-muted-foreground',
   },
   emerald: {
-    topBar: 'bg-emerald-600',
-    iconChip: 'bg-emerald-500/10 text-emerald-700',
+    iconChip: 'bg-emerald-100 text-emerald-700',
     progressFill: 'bg-emerald-600',
     labelClass: 'font-medium text-muted-foreground',
     valueClass: 'text-foreground',
     hintClass: 'text-muted-foreground',
   },
   danger: {
-    topBar: 'bg-destructive',
-    iconChip: 'bg-destructive/10 text-destructive',
+    iconChip: 'bg-rose-100 text-rose-700',
     progressFill: 'bg-destructive',
     labelClass: 'font-semibold text-destructive',
     valueClass: 'text-destructive',
@@ -90,23 +85,18 @@ export function PortalSummaryGrid({ items, ariaLabel }: PortalSummaryGridProps) 
             key={item.key}
             to={item.to}
             className={cn(
-              'group relative flex flex-col justify-between overflow-hidden rounded-xl border border-border/80 bg-card p-5 shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+              'group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-border/70 bg-card p-5 shadow-card transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
               accent === 'danger'
                 ? 'hover:border-destructive/60'
                 : 'hover:border-primary/40',
             )}
           >
-            <span
-              aria-hidden="true"
-              className={cn('absolute inset-x-0 top-0 h-[3px]', style.topBar)}
-            />
-
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className={cn('text-xs', style.labelClass)}>{item.label}</p>
                 <p
                   className={cn(
-                    'mt-2.5 text-[1.75rem] font-bold leading-none tracking-[-0.02em] tabular-nums',
+                    'mt-2.5 text-[2rem] font-black leading-none tracking-[-0.02em] tabular-nums',
                     style.valueClass,
                   )}
                 >
@@ -115,7 +105,7 @@ export function PortalSummaryGrid({ items, ariaLabel }: PortalSummaryGridProps) 
               </div>
               <span
                 className={cn(
-                  'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition-colors',
+                  'flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl transition',
                   style.iconChip,
                 )}
               >

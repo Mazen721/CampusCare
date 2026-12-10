@@ -1,34 +1,14 @@
-import {
-  CalendarDays,
-  ChevronDown,
-  LogOut,
-  Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
-  UserRound,
-  X,
-} from 'lucide-react';
+import { ChevronDown, LogOut, Menu, UserRound } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { BrandMark } from '@/components/shared/BrandMark';
 import { LanguageToggle } from '@/components/shared/LanguageToggle';
+import { MobileBottomNav } from '@/components/shared/MobileBottomNav';
+import { NavDrawer } from '@/components/shared/NavDrawer';
+import { getTopLinks, isNavItemActive } from '@/components/shared/navigation';
 import { NotificationBell } from '@/components/shared/NotificationBell';
-import {
-  getNavigation,
-  isMnuPortalRole,
-  type NavigationItem,
-} from '@/components/shared/navigation';
-import { SidebarContent } from '@/components/shared/Sidebar';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -40,51 +20,14 @@ import {
 import { useAuth } from '@/features/auth/AuthContext';
 import { tr } from '@/i18n/localize';
 import { enumLabel } from '@/lib/labels';
-import { cn, formatDate, getInitials } from '@/lib/utils';
+import { cn, getInitials } from '@/lib/utils';
+import { landingPathForRole } from '@/types/auth';
 
-const ROUTE_KEYS: Record<string, string> = {
-  '/dashboard': 'nav.dashboard',
-  '/profile': 'nav.profile',
-  '/forbidden': 'errors.forbiddenTitle',
-  '/users': 'nav.users',
-  '/locations': 'nav.locations',
-  '/activity-logs': 'nav.activityLogs',
-  '/technicians': 'nav.technicians',
-  '/maintenance/requests': 'nav.requests',
-  '/maintenance/requests/new': 'nav.reportIssue',
-  '/maintenance/request-queue': 'nav.requestQueue',
-  '/maintenance/calendar': 'nav.calendar',
-  '/maintenance/feedback': 'nav.feedback',
-  '/maintenance/preventive': 'nav.preventive',
-  '/lost-found': 'nav.lostFound',
-  '/lost-found/report': 'nav.reportLostFound',
-  '/lost-found/my-reports': 'nav.myReports',
-  '/lost-found/items': 'nav.allReports',
-  '/lost-found/archived': 'nav.archivedItems',
-  '/lost-found/matches': 'nav.matches',
-  '/lost-found/claims': 'nav.claims',
-  '/lost-found/claims/new': 'claims.submitClaim',
-  '/lost-found/handovers': 'nav.handovers',
-  '/work-orders': 'nav.workOrders',
-};
-
-function getPageTitle(pathname: string, t: (key: string) => string): string {
-  const key = ROUTE_KEYS[pathname];
-  if (key) return t(key);
-  if (/^\/maintenance\/requests\/[^/]+$/.test(pathname)) return t('common.details');
-  if (/^\/work-orders\/[^/]+$/.test(pathname)) return t('common.details');
-  if (/^\/lost-found\/items\/[^/]+$/.test(pathname)) return t('lostFound.itemDetails');
-  if (/^\/lost-found\/claims\/[^/]+$/.test(pathname)) return t('claims.title');
-  return 'CampusCare';
-}
-
-function UserMenu({ compact = false }: { compact?: boolean }) {
+function UserMenu() {
   const { t } = useTranslation();
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-
   if (!user) return null;
-
   const displayName = tr(user, 'name') || user.name;
 
   return (
@@ -92,26 +35,28 @@ function UserMenu({ compact = false }: { compact?: boolean }) {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="flex items-center gap-1 rounded-full border border-border bg-card py-1 ps-1 pe-1.5 text-start shadow-sm transition-colors hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:gap-2 sm:pe-2"
+          className="flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.08] py-1.5 pe-2.5 ps-1.5 text-start transition hover:bg-white/[0.14] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mnu-gold active:scale-95"
           aria-label={t('auth.profileTitle')}
         >
           <Avatar className="h-8 w-8">
-            <AvatarFallback className="text-xs">{getInitials(displayName)}</AvatarFallback>
+            <AvatarFallback className="bg-mnu-gold text-xs font-black text-mnu-navy">
+              {getInitials(displayName)}
+            </AvatarFallback>
           </Avatar>
-          <span className={cn('hidden min-w-0', compact ? '2xl:block' : 'sm:block')}>
-            <bdi className="block max-w-[140px] truncate text-xs font-semibold leading-tight text-foreground">
+          <span className="hidden min-w-0 xl:block">
+            <bdi className="block max-w-[140px] truncate text-xs font-bold leading-[1.35] text-white">
               {displayName}
             </bdi>
-            <span className="block text-[11.5px] leading-tight text-muted-foreground">
+            <span className="mt-0.5 block text-[11px] leading-[1.35] text-white/60">
               {enumLabel('role', user.role)}
             </span>
           </span>
-          <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+          <ChevronDown className="hidden h-3.5 w-3.5 text-white/60 xl:block" aria-hidden="true" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
         <DropdownMenuLabel className="normal-case tracking-normal">
-          <bdi className="block truncate text-sm font-semibold text-foreground">{displayName}</bdi>
+          <bdi className="block truncate text-sm font-bold text-foreground">{displayName}</bdi>
           <span dir="ltr" className="mt-0.5 block truncate text-xs font-normal text-muted-foreground">
             {user.email}
           </span>
@@ -131,7 +76,7 @@ function UserMenu({ compact = false }: { compact?: boolean }) {
             navigate('/login', { replace: true });
           }}
         >
-          <LogOut className="h-4 w-4" aria-hidden="true" />
+          <LogOut className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
           {t('auth.signOut')}
         </DropdownMenuItem>
       </DropdownMenuContent>
@@ -139,245 +84,97 @@ function UserMenu({ compact = false }: { compact?: boolean }) {
   );
 }
 
-const SIDEBAR_COLLAPSED_STORAGE_KEY = 'cc-sidebar-collapsed';
-
-function readSidebarCollapsedPreference(): boolean {
-  try {
-    return window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === 'true';
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Horizontal pill navigation displayed in the top bar when the desktop sidebar is collapsed.
- */
-function DesktopFastNav({ items }: { items: NavigationItem[] }) {
-  const { t } = useTranslation();
-
-  return (
-    <nav
-      aria-label={t('nav.groupOverview')}
-      className="flex min-w-0 flex-wrap items-center gap-1"
-    >
-      {items.map((item) => {
-        const Icon = item.icon;
-        return (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.end}
-            className={({ isActive }) =>
-              cn(
-                'inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                isActive
-                  ? 'bg-primary text-primary-foreground shadow-xs'
-                  : 'text-muted-foreground hover:bg-secondary/70 hover:text-foreground',
-              )
-            }
-          >
-            {({ isActive }) => (
-              <>
-                <Icon
-                  className={cn(
-                    'h-3.5 w-3.5 shrink-0',
-                    isActive ? 'text-[hsl(var(--mnu-gold))]' : 'text-muted-foreground',
-                  )}
-                  aria-hidden="true"
-                />
-                <span>{t(item.labelKey)}</span>
-              </>
-            )}
-          </NavLink>
-        );
-      })}
-    </nav>
-  );
-}
-
 export function AppShell() {
   const { t } = useTranslation();
   const { user } = useAuth();
   const location = useLocation();
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(readSidebarCollapsedPreference);
-
-  const isMnuPortal = isMnuPortalRole(user?.role);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(sidebarCollapsed));
-    } catch {
-      // Ignore storage errors in restricted environments
-    }
-  }, [sidebarCollapsed]);
-
-  useEffect(() => {
-    document.body.classList.toggle('mnu-portal-surface', isMnuPortal);
-    const themeMeta = document.querySelector('meta[name="theme-color"]');
-    if (themeMeta) {
-      themeMeta.setAttribute('content', isMnuPortal ? '#04153E' : '#12372c');
-    }
-    return () => {
-      document.body.classList.remove('mnu-portal-surface');
-      themeMeta?.setAttribute('content', '#04153E');
-    };
-  }, [isMnuPortal]);
+    setDrawerOpen(false);
+  }, [location.pathname]);
 
   if (!user) return null;
-
-  const title = getPageTitle(location.pathname, t);
-  const headerDate = isMnuPortal
-    ? formatDate(new Date(), { day: 'numeric', month: 'short', year: 'numeric' })
-    : null;
-  const fastNavItems = getNavigation(user.role).flatMap((group) =>
-    group.items.filter((item) => !item.soon),
-  );
+  const topLinks = getTopLinks(user.role);
 
   return (
-    <div className={cn('min-h-screen bg-background', isMnuPortal && 'mnu-portal-surface')}>
+    <div className="flex min-h-screen flex-col">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-[100] focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground"
+        className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-[100] focus:rounded-md focus:bg-mnu-gold focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-mnu-navy"
       >
         CampusCare
       </a>
 
-      {!sidebarCollapsed ? (
-        <aside className="fixed inset-y-0 start-0 z-40 hidden w-72 lg:block">
-          <SidebarContent onCollapse={() => setSidebarCollapsed(true)} />
-        </aside>
-      ) : null}
-
-      <Dialog open={mobileOpen} onOpenChange={setMobileOpen}>
-        <DialogContent
-          showClose={false}
-          className={cn(
-            'fixed inset-y-0 start-0 left-auto top-0 flex h-full w-[86%] max-w-xs translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 border-e border-sidebar-border bg-sidebar p-0 text-sidebar-foreground sm:rounded-none',
-            isMnuPortal && 'mnu-portal-surface',
-          )}
-        >
-          <DialogTitle className="sr-only">{t('nav.groupOverview')}</DialogTitle>
-          <DialogDescription className="sr-only">
-            CampusCare
-          </DialogDescription>
-          <DialogClose
-            className={cn(
-              'absolute end-3 top-4 z-10 rounded-md p-1.5 text-sidebar-muted transition-colors hover:bg-sidebar-active hover:text-sidebar-foreground',
-              isMnuPortal
-                ? 'focus-visible:ring-2 focus-visible:ring-[hsl(var(--mnu-gold))] focus-visible:ring-offset-0'
-                : 'focus-visible:ring-sidebar-foreground',
-            )}
-            aria-label={t('common.close')}
+      <header className="sticky top-0 z-40 print:hidden bg-mnu-navy/95 shadow-[0_10px_30px_-18px_rgba(4,21,62,0.7)] backdrop-blur-md">
+        <div className="mx-auto flex h-16 w-full max-w-[1280px] items-center gap-2 px-4 sm:h-[76px] sm:gap-3 sm:px-6">
+          <Link
+            to={landingPathForRole(user.role)}
+            className="shrink-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mnu-gold"
+            aria-label="CampusCare"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </DialogClose>
-          <SidebarContent onNavigate={() => setMobileOpen(false)} />
-        </DialogContent>
-      </Dialog>
+            <BrandMark inverted compactOnMobile />
+          </Link>
 
-      <div
-        className={cn(
-          'flex min-h-screen flex-col transition-[padding] duration-200',
-          sidebarCollapsed ? 'lg:ps-0' : 'lg:ps-72',
-        )}
-      >
-        <header
-          className={cn(
-            'sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-border px-3 backdrop-blur sm:gap-3 sm:px-6 lg:hidden',
-            isMnuPortal ? 'bg-card/95' : 'bg-background/95',
-          )}
-        >
-          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-            <Button
-              variant="outline"
-              size="icon"
-              className="shrink-0"
-              onClick={() => setMobileOpen(true)}
-              aria-label={t('common.actions')}
+          <nav
+            aria-label={t('nav.menu')}
+            className="ms-4 hidden min-w-0 flex-1 items-center gap-1 overflow-hidden lg:flex"
+          >
+            {topLinks.map((item) => {
+              const active = isNavItemActive(item, location.pathname);
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'relative whitespace-nowrap px-3 py-2 text-sm transition-colors after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-full after:bg-mnu-gold after:transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mnu-gold',
+                    active
+                      ? 'font-extrabold text-white after:opacity-100'
+                      : 'font-semibold text-white/65 after:opacity-0 hover:text-white',
+                  )}
+                >
+                  {t(item.labelKey)}
+                </NavLink>
+              );
+            })}
+          </nav>
+
+          <div className="ms-auto flex shrink-0 items-center gap-1 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border-[1.5px] border-white/35 px-3 text-xs font-bold text-white transition hover:border-mnu-gold hover:text-mnu-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mnu-gold active:scale-95"
+              aria-label={t('nav.menu')}
             >
               <Menu className="h-4 w-4" aria-hidden="true" />
-            </Button>
-            <BrandMark portal={isMnuPortal} compactOnMobile className="min-w-0" />
-          </div>
-          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+              <span className="hidden sm:inline">{t('nav.menu')}</span>
+            </button>
             <LanguageToggle
               compactOnMobile
-              className="gap-1 px-1.5 text-xs sm:gap-1.5 sm:px-2.5 sm:text-sm"
+              className="rounded-full px-2 text-white/80 hover:bg-white/10 hover:text-white focus-visible:ring-mnu-gold"
             />
-            <NotificationBell poll={false} />
+            <NotificationBell onNavy />
             <UserMenu />
           </div>
-        </header>
+        </div>
+        <div aria-hidden="true" className="h-[2px] bg-mnu-gold/85" />
+      </header>
 
-        <header
-          className={cn(
-            'sticky top-0 z-30 hidden min-h-16 shrink-0 items-center justify-between gap-4 border-b border-border px-6 py-2 backdrop-blur lg:flex 2xl:px-8',
-            isMnuPortal ? 'bg-card/95' : 'bg-background/90',
-          )}
-        >
-          <div className="flex min-w-0 flex-1 items-center gap-3">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setSidebarCollapsed((prev) => !prev)}
-              aria-label={sidebarCollapsed ? t('nav.expandSidebar') : t('nav.collapseSidebar')}
-              aria-expanded={!sidebarCollapsed}
-              className="h-9 shrink-0 gap-1.5 rounded-lg border-border bg-card px-2.5 text-xs font-semibold text-foreground shadow-xs hover:bg-secondary/60"
-            >
-              {sidebarCollapsed ? (
-                <PanelLeftOpen className="h-4 w-4 text-primary rtl:rotate-180" aria-hidden="true" />
-              ) : (
-                <PanelLeftClose className="h-4 w-4 text-primary rtl:rotate-180" aria-hidden="true" />
-              )}
-              <span className={cn('hidden', sidebarCollapsed ? '2xl:inline' : 'xl:inline')}>
-                {t('nav.menu')}
-              </span>
-            </Button>
+      <NavDrawer open={drawerOpen} onOpenChange={setDrawerOpen} />
 
-            {sidebarCollapsed ? (
-              <DesktopFastNav items={fastNavItems} />
-            ) : (
-              <div className="flex items-center gap-2 text-sm">
-                <span className="text-muted-foreground">CampusCare</span>
-                <span className="text-border" aria-hidden="true">
-                  /
-                </span>
-                <span className={cn('text-foreground', isMnuPortal ? 'font-semibold' : 'font-medium')}>
-                  {title}
-                </span>
-              </div>
-            )}
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2">
-            {headerDate ? (
-              <span
-                className={cn(
-                  'hidden items-center gap-1.5 rounded-full border border-border bg-secondary/60 px-3 py-1.5 text-xs font-medium text-muted-foreground',
-                  sidebarCollapsed ? '2xl:inline-flex' : 'xl:inline-flex',
-                )}
-              >
-                <CalendarDays
-                  className="h-3.5 w-3.5 text-[hsl(var(--mnu-gold-ink))]"
-                  aria-hidden="true"
-                />
-                {headerDate}
-              </span>
-            ) : null}
-            <LanguageToggle />
-            <NotificationBell />
-            <UserMenu compact={sidebarCollapsed} />
-          </div>
-        </header>
-
-        <main
-          id="main-content"
-          className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
-        >
+      <main
+        id="main-content"
+        className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 sm:px-6 lg:py-8 print:max-w-none print:p-0"
+      >
+        <div key={location.pathname} className="cc-settle">
           <Outlet />
-        </main>
+        </div>
+      </main>
+
+      <div className="print:hidden">
+        <MobileBottomNav onMore={() => setDrawerOpen(true)} />
       </div>
     </div>
   );

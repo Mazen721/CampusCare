@@ -75,6 +75,15 @@ export interface MaintenanceRequestRecord {
   reviewNotes?: string;
   reviewNotesAr?: string;
   currentWorkOrder: SerializedWorkOrderSummary | null;
+  originType?: 'STANDARD' | 'CHECKLIST_FAULT' | 'MANUAL_FAULT';
+  faultReportId?: string | null;
+  fault?: {
+    faultReportId: string;
+    faultNumber: string;
+    occurrenceCount: number;
+    ageHours: number;
+    derivedStatus: string;
+  } | null;
   reopenCount: number;
   createdAt: string;
   updatedAt: string;

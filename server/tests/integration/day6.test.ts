@@ -18,8 +18,6 @@ let User: (typeof import('../../src/modules/auth/user.model'))['User'];
 let MaintenanceRequest: (typeof import('../../src/modules/maintenance/requests/maintenanceRequest.model'))['MaintenanceRequest'];
 let WorkOrder: (typeof import('../../src/modules/maintenance/work-orders/workOrder.model'))['WorkOrder'];
 let PreventivePlan: (typeof import('../../src/modules/preventive/preventivePlan.model'))['PreventivePlan'];
-let LostFoundItem: (typeof import('../../src/modules/lost-found/items/lostFoundItem.model'))['LostFoundItem'];
-let ClaimRequest: (typeof import('../../src/modules/lost-found/claims/claimRequest.model'))['ClaimRequest'];
 let Notification: (typeof import('../../src/shared/models/Notification.model'))['Notification'];
 let ActivityLog: (typeof import('../../src/shared/models/ActivityLog.model'))['ActivityLog'];
 let AiInsightCache: (typeof import('../../src/modules/ai/aiInsightCache.model'))['AiInsightCache'];
@@ -82,12 +80,6 @@ beforeAll(async () => {
   ({ PreventivePlan } = await import(
     '../../src/modules/preventive/preventivePlan.model'
   ));
-  ({ LostFoundItem } = await import(
-    '../../src/modules/lost-found/items/lostFoundItem.model'
-  ));
-  ({ ClaimRequest } = await import(
-    '../../src/modules/lost-found/claims/claimRequest.model'
-  ));
   ({ Notification } = await import('../../src/shared/models/Notification.model'));
   ({ ActivityLog } = await import('../../src/shared/models/ActivityLog.model'));
   ({ AiInsightCache } = await import('../../src/modules/ai/aiInsightCache.model'));
@@ -100,11 +92,11 @@ beforeAll(async () => {
 
   await seedDatabase({ silent: true, fullDemoData: true });
 
+
   const roles: Role[] = [
     'SUPER_ADMIN',
     'MAINTENANCE_MANAGER',
     'TECHNICIAN',
-    'LOST_FOUND_OFFICER',
     'STUDENT_EMPLOYEE',
   ];
 
@@ -123,26 +115,67 @@ afterAll(async () => {
 });
 
 describe('Day 6 — demo seed (T067)', () => {
-  it('seeds the full cross-module demo dataset', async () => {
-    expect(await MaintenanceRequest.countDocuments({})).toBe(34);
+  it('seeds the full maintenance demo dataset', async () => {
+    // 34 standard demo requests plus 3 seeded checklist fault requests
+    // (spec 003 T060); fault tickets never enter general statistics.
+    expect(
+      await MaintenanceRequest.countDocuments({ originType: 'STANDARD' }),
+    ).toBe(34);
+    expect(
+      await MaintenanceRequest.countDocuments({ originType: 'CHECKLIST_FAULT' }),
+    ).toBe(3);
     expect(await WorkOrder.countDocuments({})).toBe(30);
     expect(await PreventivePlan.countDocuments({})).toBe(5);
-    expect(await LostFoundItem.countDocuments({})).toBe(26);
-    expect(await ClaimRequest.countDocuments({})).toBe(9);
-    expect(await Notification.countDocuments({})).toBe(14);
-    expect(await ActivityLog.countDocuments({})).toBe(16);
+    // Spec 002 maintenance notifications/logs, plus spec 003 checklist
+    // notifications (3 faults + 1 pending handover, manager+admin each)
+    // and seeded checklist audit entries.
+    expect(
+      await Notification.countDocuments({
+        type: { $not: /^(CHECKLIST_|HANDOVER_)/ },
+      }),
+    ).toBe(9);
+    // (Plus fault-age notifications the manager/admin logins above may
+    // have raised for the seeded open fault, FR-047.)
+    expect(
+      await Notification.countDocuments({
+        type: {
+          $in: ['CHECKLIST_FAULT_CREATED', 'HANDOVER_PENDING_APPROVAL'],
+        },
+      }),
+    ).toBe(8);
+    expect(
+      await ActivityLog.countDocuments({ action: { $not: /^CHECKLIST_/ } }),
+    ).toBe(12);
+    expect(
+      await ActivityLog.countDocuments({ action: /^CHECKLIST_/ }),
+    ).toBeGreaterThan(60);
     expect(await AiInsightCache.countDocuments({})).toBe(4);
   });
 
-  it('seeds demo numbers separately and leaves counters zeroed', async () => {
+  it('seeds demo numbers separately; checklist counters pass seeded numbers', async () => {
     const seededRequest = await MaintenanceRequest.findOne({
       requestNumber: 'MR-2001',
     }).lean();
     expect(seededRequest).not.toBeNull();
 
     const counters = await Counter.find({}).lean();
-    expect(counters).toHaveLength(4);
-    expect(counters.every((counter) => counter.seq === 0)).toBe(true);
+    // MR/WO maintenance series plus CHK/DCF/HND checklist series (spec 003).
+    expect(counters.map((counter) => counter._id).sort()).toEqual([
+      'CHK',
+      'DCF',
+      'HND',
+      'MR',
+      'WO',
+    ]);
+    // Standard demo numbers stay in their own series (MR-2001+); the
+    // checklist seed numbers its records through the counters (spec 003
+    // T060), so CHK/DCF/HND and the fault MR series have advanced.
+    const seqByPrefix = new Map(counters.map((counter) => [counter._id, counter.seq]));
+    expect(seqByPrefix.get('WO')).toBe(0);
+    expect(seqByPrefix.get('DCF')).toBe(3);
+    expect(seqByPrefix.get('HND')).toBe(2);
+    expect(seqByPrefix.get('MR')).toBe(3);
+    expect(seqByPrefix.get('CHK')).toBeGreaterThanOrEqual(63);
   });
 });
 
@@ -219,8 +252,30 @@ describe('Day 6 — dashboard (T060)', () => {
     expect(admin.body.totals.technicians).toBe(5);
     expect(admin.body.totals.maintenanceRequests).toBeGreaterThanOrEqual(34);
     expect(admin.body.totals.workOrders).toBeGreaterThanOrEqual(30);
-    expect(admin.body.totals.lostItems).toBe(12);
-    expect(admin.body.totals.foundItems).toBe(14);
+    // zero-trace-allow:start (absence assertion / FR-015 label only)
+    // Spec 002 Phase 2: admin payload is maintenance-only.
+    for (const removed of [
+      'lostItems',
+      'foundItems',
+      'openLostFoundItems',
+      'pendingMatches',
+      'pendingClaims',
+    ]) {
+      expect(admin.body.totals).not.toHaveProperty(removed);
+    // zero-trace-allow:end (absence assertion / FR-015 label only)
+    }
+    expect(
+      (admin.body.analytics.moduleVolume as Array<{ module: string }>).map(
+        (row) => row.module,
+      ),
+    ).toEqual(['Requests', 'Work Orders']);
+    for (const row of admin.body.analytics.activityByBuilding as Array<
+      Record<string, unknown>
+    >) {
+      // zero-trace-allow:start (absence assertion / FR-015 label only)
+      expect(row).not.toHaveProperty('lostFound');
+      // zero-trace-allow:end (absence assertion / FR-015 label only)
+    }
     expect(admin.body.latestInsights).not.toBeNull();
     expect(admin.body.latestInsights.period).toBe('7d');
 
@@ -239,25 +294,6 @@ describe('Day 6 — dashboard (T060)', () => {
     expect(technician.body.schedule).toHaveLength(4);
     expect(technician.body.schedule[0].location).toBeTruthy();
 
-    const officer = await request(app)
-      .get('/api/v1/dashboard')
-      .query({ period: 'all' })
-      .set('Authorization', bearer('LOST_FOUND_OFFICER'))
-      .expect(200);
-
-    expect(officer.body.role).toBe('LOST_FOUND_OFFICER');
-    expect(officer.body.counts).toMatchObject({
-      totalLostItems: 12,
-      totalFoundItems: 14,
-      openLostItems: 6,
-      openFoundItems: 5,
-      pendingMatches: 3,
-      pendingClaims: 2,
-      underVerificationClaims: 2,
-      claimsAwaitingHandover: 2,
-      completedHandovers: 2,
-    });
-
     const student = await request(app)
       .get('/api/v1/dashboard')
       .query({ period: 'all' })
@@ -266,9 +302,12 @@ describe('Day 6 — dashboard (T060)', () => {
 
     expect(student.body.role).toBe('STUDENT_EMPLOYEE');
     expect(student.body.requests.total).toBe(14);
-    expect(student.body.claims.total).toBe(3);
-    expect(student.body.reports).toMatchObject({ total: 5, lost: 4, found: 1 });
-    expect(student.body.notifications.unreadCount).toBe(3);
+    // Spec 002 Phase 2: student payload is maintenance-only.
+    // zero-trace-allow:start (absence assertion / FR-015 label only)
+    expect(student.body).not.toHaveProperty('claims');
+    // zero-trace-allow:end (absence assertion / FR-015 label only)
+    expect(student.body).not.toHaveProperty('reports');
+    expect(student.body.notifications.unreadCount).toBe(2);
     expect(student.body.requests.recent).toHaveLength(5);
   });
 
@@ -292,13 +331,19 @@ describe('Day 6 — dashboard (T060)', () => {
 });
 
 describe('Day 6 — activity logs (T062)', () => {
-  it('restricts the audit trail to administrators', async () => {
-    for (const role of [
-      'MAINTENANCE_MANAGER',
-      'TECHNICIAN',
-      'LOST_FOUND_OFFICER',
-      'STUDENT_EMPLOYEE',
-    ] as Role[]) {
+  it('restricts the audit trail to admin all / manager checklist scope', async () => {
+    // Spec 003 FR-048/FR-056: managers read checklist-scoped entries
+    // only (forced server-side); everyone else below admin gets 403.
+    const managerLogs = await request(app)
+      .get('/api/v1/activity-logs')
+      .query({ limit: 100 })
+      .set('Authorization', bearer('MAINTENANCE_MANAGER'))
+      .expect(200);
+    expect(managerLogs.body.data.length).toBeGreaterThan(0);
+    for (const entry of managerLogs.body.data) {
+      expect(entry.action.startsWith('CHECKLIST_')).toBe(true);
+    }
+    for (const role of ['TECHNICIAN', 'STUDENT_EMPLOYEE'] as Role[]) {
       await request(app)
         .get('/api/v1/activity-logs')
         .set('Authorization', bearer(role))
@@ -315,7 +360,7 @@ describe('Day 6 — activity logs (T062)', () => {
 
     expect(response.body.page).toBe(1);
     expect(response.body.limit).toBe(5);
-    expect(response.body.total).toBe(16);
+    expect(response.body.total).toBe(await ActivityLog.countDocuments({}));
     expect(response.body.data).toHaveLength(5);
 
     const entry = response.body.data[0] as {
@@ -390,6 +435,46 @@ describe('Day 6 — activity logs (T062)', () => {
       .query({ actorId: 'not-an-object-id' })
       .set('Authorization', bearer('SUPER_ADMIN'))
       .expect(400);
+  });
+
+  it('renders a historical actor from the conversion snapshot when the account is gone', async () => {
+    // Spec 002 FR-031c: kept maintenance entry whose actor account was
+    // deleted by conversion; actorId no longer resolves to a user.
+    const entry = await ActivityLog.create({
+      actorId: new mongoose.Types.ObjectId(),
+      // zero-trace-allow:start (absence assertion only)
+      actorName: 'Former Officer',
+      actorNameAr: 'المسؤول السابق',
+      actorRole: 'LOST_FOUND_OFFICER',
+      historical: true,
+      action: 'REQUEST_UNDER_REVIEW',
+      entityType: 'MaintenanceRequest',
+      entityId: new mongoose.Types.ObjectId(),
+      description: 'Reviewed a maintenance request',
+    });
+
+    try {
+      const response = await request(app)
+        .get('/api/v1/activity-logs')
+        .query({ entityType: 'MaintenanceRequest', limit: 100 })
+        .set('Authorization', bearer('SUPER_ADMIN'))
+        .expect(200);
+
+      const found = (
+        response.body.data as Array<{ id: string; actor: unknown }>
+      ).find((row) => row.id === entry._id.toString());
+      expect(found?.actor).toEqual({
+        id: null,
+        name: 'Former Officer',
+        nameAr: 'المسؤول السابق',
+        email: null,
+        role: 'LOST_FOUND_OFFICER',
+      // zero-trace-allow:end (absence assertion only)
+        historical: true,
+      });
+    } finally {
+      await ActivityLog.deleteOne({ _id: entry._id });
+    }
   });
 });
 
@@ -795,5 +880,26 @@ describe('Day 6 — AI maintenance insights (T063)', () => {
         { period: '7d' },
       ),
     ).rejects.toMatchObject({ statusCode: 403 });
+  });
+
+  it('builds admin insight stats from maintenance data only', async () => {
+    // zero-trace-allow:start (absence assertion only)
+    // Spec 002 Phase 2 (T007): no stats.lostFound, no per-building
+    // lostFoundReports in the admin AI payload.
+    const { getAdminInsightGenerationStats } = await import(
+      '../../src/modules/dashboard/dashboard.service'
+    );
+    const { stats } = await getAdminInsightGenerationStats('30d');
+
+    expect(stats).not.toHaveProperty('lostFound');
+    const locations = stats.locations as {
+      activityByBuilding: Array<Record<string, unknown>>;
+    };
+    for (const row of locations.activityByBuilding) {
+      expect(row).not.toHaveProperty('lostFoundReports');
+      expect(row.totalActivity).toBe(row.maintenanceRequests);
+    }
+    expect(JSON.stringify(stats)).not.toContain('lostFound');
+    // zero-trace-allow:end (absence assertion only)
   });
 });

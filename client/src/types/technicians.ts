@@ -42,7 +42,7 @@ export interface TechnicianRecord {
   completedWorkOrderCount: number;
   averageRating: number | null;
   averageResolutionHours: number | null;
-  matchesCategory?: boolean;
+  fitsCategory?: boolean;
 }
 
 export interface TechnicianDetailRecord extends TechnicianRecord {

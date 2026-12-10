@@ -3,6 +3,7 @@ import type { Role } from '../../config/constants';
 import { logActivity } from '../../shared/services/activityLog.service';
 import { ApiError } from '../../shared/utils/ApiError';
 import { paginate, parsePagination } from '../../shared/utils/paginate';
+import { ChecklistArea } from '../checklist/area.model';
 import { Location, type ILocation } from './location.model';
 import type {
   CreateLocationInput,
@@ -98,6 +99,13 @@ export async function listLocations(
 
   const filter: Record<string, unknown> = {};
 
+  // Spec 003 FR-001/FR-048: engineers see only the two checklist area
+  // locations (empty until the bootstrap has run); other roles unchanged.
+  if (role === 'ENGINEER') {
+    const areas = await ChecklistArea.find({}).select('locationId');
+    filter._id = { $in: areas.map((area) => area.locationId) };
+  }
+
   if (!includeInactive) {
     filter.isActive = true;
   } else if (query.isActive !== undefined) {
@@ -127,16 +135,6 @@ export async function listLocations(
   ]);
 
   return paginate(documents.map(serializeLocation), page, limit, total);
-}
-
-export async function getLocation(id: string): Promise<SerializedLocation> {
-  const location = await Location.findById(id);
-
-  if (!location) {
-    throw ApiError.notFound('Location not found', 'locationNotFound');
-  }
-
-  return serializeLocation(location);
 }
 
 export async function createLocation(

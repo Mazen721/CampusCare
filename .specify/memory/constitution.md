@@ -1,16 +1,33 @@
 <!--
 Sync Impact Report
-- Version change: template (unversioned) → 1.0.0
-- Modified principles: 5 template placeholders → 10 project principles (I–X)
-- Added sections: Technology & Scope Constraints; Development Workflow & Quality Gates; Governance
-- Removed sections: none
-- Templates: plan/spec/tasks templates read this file at runtime; no edits required
-- Follow-up TODOs: none
+- Version change: 1.0.0 → 2.0.0 (MAJOR: principle removal + scope redefinition)
+- Modified principles:
+  - IV. State Machines Govern Status: removed Lost & Found item/claim machines (MASTER_SPEC
+    sections 6.2, 6.4); maintenance request/work-order machines remain.
+  - V. Transactional Integrity: removed claim-approval/handover examples.
+  - VIII → VII. Privacy by Default: removed `privateIdentificationDetails` (Lost & Found field).
+  - IX → VIII. Frozen Scope: scope redefined as maintenance-only plus the daily checklist
+    module (specs 002/003); Lost & Found reintroduction forbidden; MASTER_SPEC Lost & Found
+    sections superseded.
+  - X → IX. Verified Vertical Slices: renumbered only.
+- Removed principles: VII. Deterministic Matching (Lost & Found only; no maintenance analogue).
+- Added sections: none.
+- Other changes: intro now names specs 002/003 as governing for the new scope; Technology &
+  Scope Constraints drops the fixed 13-collection count; Development Workflow drops the 7-day
+  plan/cut order and Lost & Found test list; workflow now records the Spec Kit + Goldfish flow
+  and the no-push-without-order rule.
+- Templates: plan/spec/tasks templates read this file at runtime; no edits required.
+- Follow-up TODOs: MASTER_SPEC.md, README and product docs still describe Lost & Found; spec 002
+  governs their cleanup. Until then, where they conflict with this constitution, this file wins.
 -->
 # CampusCare Constitution
 
-MASTER_SPEC.md (v4.0 Lean) is the single source of truth for scope and behavior. Section
-references below point to that file.
+CampusCare is a maintenance-only platform for Mansoura National University. Scope and behavior
+are governed by the feature specs under `specs/` — currently 002 (maintenance-only conversion:
+complete Lost & Found removal) and 003 (daily checklist for the Data Center and CCTV monitoring
+room). MASTER_SPEC.md (v4.0 Lean) remains the reference for pre-existing maintenance behavior;
+its Lost & Found sections (6, and Lost & Found parts of sections 2–4, 8–16) are superseded and
+MUST NOT be implemented or reintroduced.
 
 ## Core Principles
 
@@ -18,64 +35,72 @@ references below point to that file.
 The system MUST be a TypeScript monorepo with `/server` (Express, Mongoose, MongoDB Atlas) and
 `/client` (React, Vite, Tailwind, shadcn/ui). The backend MUST be one deployable organized as one
 folder per module (routes, controller, service, model, validation). Microservices are forbidden.
-Rationale: a 7-day solo build cannot afford distributed-system overhead.
+Rationale: a small team cannot afford distributed-system overhead.
 
 ### II. Real Persistence Only
 All data shown in the app MUST come from MongoDB. Mock data, hardcoded dashboard numbers and
 placeholder pages are forbidden. Demo data MUST be created only by the seed script.
 
 ### III. Secured, Layered API
-Every `/api/v1` route MUST require JWT Bearer auth, except `POST /auth/login`,
+Every `/api/v1` route MUST require JWT Bearer authentication, except `POST /auth/login`,
 `POST /auth/demo-login` (exists only when `DEMO_MODE=true`) and `GET /health`. Every route MUST
 apply Zod validation, role authorization and service-layer ownership checks. Controllers MUST
 handle HTTP only; business rules, state transitions and side effects (notifications, activity
 logs) MUST live in services.
 
 ### IV. State Machines Govern Status
-Status changes MUST occur only through the state machines in sections 5.2 (request), 5.3 (work
-order), 6.2 (item) and 6.4 (claim). Free-form status update endpoints are forbidden. Each machine
-MUST be a validator that rejects disallowed transitions.
+Status changes MUST occur only through the state machines for maintenance requests and work
+orders (MASTER_SPEC sections 5.2, 5.3) and any state machine a later spec defines (e.g.
+checklist submission lifecycle in spec 003). Free-form status update endpoints are forbidden.
+Each machine MUST be a validator that rejects disallowed transitions.
 
 ### V. Transactional Integrity
-Multi-document operations (approve request + create WO, reopen, claim approval, handover) MUST
-use Mongoose transactions. Development MUST use MongoDB Atlas or a replica set.
+Multi-document operations (approve request + create WO, reopen, and any multi-record operation a
+later spec defines, such as a critical checklist finding raising a fault ticket) MUST use
+Mongoose transactions. Development MUST use MongoDB Atlas or a replica set.
 
 ### VI. Bounded, Fail-Safe AI
 Gemini MUST be called via `@google/genai` from the backend only, with `GEMINI_API_KEY` and
-`GEMINI_MODEL` read from env. AI is limited to the two features in section 7. AI MUST NOT invent
-statistics; all numbers come from database aggregates. Every AI call MUST have a non-crashing
-fallback.
+`GEMINI_MODEL` read from env. AI is limited to the two features in MASTER_SPEC section 7 (Work
+Order summary, Maintenance Insights), both maintenance-scoped. AI MUST NOT invent statistics;
+all numbers come from database aggregates. Every AI call MUST have a non-crashing fallback.
 
-### VII. Deterministic Matching
-Lost & Found matching MUST be a pure, deterministic, config-driven TypeScript function with unit
-tests. AI MUST NOT be used for matching.
+### VII. Privacy by Default
+`passwordHash` and any field a spec marks sensitive MUST use `select: false` and MUST never
+appear in public responses. Privileged paths MUST opt in explicitly, and tests MUST prove
+restricted data (including the daily checklist module, spec 003) is never returned to roles
+without access.
 
-### VIII. Privacy by Default
-`privateIdentificationDetails` and `passwordHash` MUST use `select: false` and MUST never appear
-in public responses. Privileged paths MUST opt in explicitly, and tests MUST prove public
-endpoints never return private details.
+### VIII. Frozen Scope
+Only features in the governing specs under `specs/` may be built. The product scope is
+maintenance (requests, work orders, preventive maintenance, technicians, locations, dashboards,
+notifications, activity logs, the two AI features) plus the daily checklist module of spec 003.
+Lost & Found is out of scope permanently: no Lost & Found pages, routes, roles, data or wording
+may be added back. Anything a spec lists as out of scope MUST NOT be added.
 
-### IX. Frozen Scope
-Only features in MASTER_SPEC.md may be built. Nothing listed in section 15 may be added.
-
-### X. Verified Vertical Slices
-Work MUST proceed as vertical slices (model → service → route/controller → UI). Each slice MUST be
-verified end to end before the next one starts.
+### IX. Verified Vertical Slices
+Work MUST proceed as vertical slices (model → service → route/controller → UI). Each slice MUST
+be verified end to end before the next one starts.
 
 ## Technology & Scope Constraints
 
-- Stack per section 1; env vars per section 12; data model (13 collections and indexes) per
-  section 4; API contract per section 9.
-- Resolved decisions in section 2 are final and MUST NOT be re-debated.
+- Stack per MASTER_SPEC section 1; env vars per section 12; data model and API contract per the
+  governing feature specs (MASTER_SPEC sections 4 and 9 apply only where a spec has not
+  superseded them).
+- Resolved decisions in MASTER_SPEC section 2 remain final except those concerning Lost & Found,
+  which are void.
 - Images are stored as `{ url, publicId }` via Cloudinary; binaries are never stored in MongoDB.
 
 ## Development Workflow & Quality Gates
 
-- Follow the 7-day plan and cut order in section 16; cut items only in the stated order.
 - A phase is complete only when server and client compile with zero TypeScript errors, its vitest
   tests pass, and its workflow is manually verified.
-- Section 14 unit tests (state machines, matching, recurrence, public projection) MUST ship in the
-  same phase as the code they cover.
+- Unit tests for state machines, recurrence, permission boundaries and any calculation a spec
+  defines (e.g. checklist report aggregates) MUST ship in the same phase as the code they cover.
+- Spec Kit flow per feature: constitution → specify → clarify → checklist → plan → Goldfish
+  review (two zero-context reviewers attack spec + plan; the product owner approves which
+  findings get fixed) → tasks → analyze → implement. `taskstoissues` is not used.
+- Nothing is pushed to GitHub without the product owner's explicit order.
 
 ## Governance
 
@@ -84,4 +109,4 @@ Impact Report and a semantic version bump (MAJOR: principle removal/redefinition
 principle or section; PATCH: wording). Every spec, plan, task list and implementation review MUST
 check compliance with these principles; deviations MUST be justified in writing.
 
-**Version**: 1.0.0 | **Ratified**: 2026-11-05 | **Last Amended**: 2026-11-05
+**Version**: 2.0.0 | **Ratified**: 2026-11-05 | **Last Amended**: 2026-12-10

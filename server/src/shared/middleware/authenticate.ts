@@ -1,5 +1,6 @@
 import type { Request } from 'express';
 import jwt, { type JwtPayload } from 'jsonwebtoken';
+import { ROLES } from '../../config/constants';
 import { env } from '../../config/env';
 import { User } from '../../modules/auth/user.model';
 import { ApiError } from '../utils/ApiError';
@@ -39,7 +40,9 @@ export const authenticate = asyncHandler(async (req, _res, next) => {
 
   const user = await User.findById(payload.sub);
 
-  if (!user || !user.isActive) {
+  // Spec 002 FR-007: a pre-conversion document whose stored role was
+  // removed from ROLES must not authenticate, token or not.
+  if (!user || !user.isActive || !(ROLES as readonly string[]).includes(user.role)) {
     throw ApiError.unauthorized('This account is inactive or no longer exists', 'accountInactive');
   }
 

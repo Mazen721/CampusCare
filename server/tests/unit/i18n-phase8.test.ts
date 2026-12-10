@@ -24,7 +24,7 @@ describe('Phase 8: I18n Checks and Schema Integrity', () => {
   });
 
   describe('Bilingual model schema validation (Phase 6 requirements)', () => {
-    it('test_location_schema_defines_arabic_and_english_fields', () => {
+    it('location schema defines Arabic and English fields', () => {
       const paths = Location.schema.paths;
       expect(paths['buildingName']).toBeDefined();
       expect(paths['buildingNameAr']).toBeDefined();
@@ -35,7 +35,7 @@ describe('Phase 8: I18n Checks and Schema Integrity', () => {
       expect(paths['descriptionAr']).toBeDefined();
     });
 
-    it('test_user_schema_includes_departmentAr_and_nameAr', () => {
+    it('user schema includes departmentAr and nameAr alongside the English fields', () => {
       const paths = User.schema.paths;
       expect(paths['department']).toBeDefined();
       expect(paths['departmentAr']).toBeDefined();
@@ -43,7 +43,7 @@ describe('Phase 8: I18n Checks and Schema Integrity', () => {
       expect(paths['nameAr']).toBeDefined();
     });
 
-    it('test_preventive_plan_schema_defines_titleAr_and_descriptionAr', () => {
+    it('preventive plan schema defines titleAr and descriptionAr alongside the English fields', () => {
       const paths = PreventivePlan.schema.paths;
       expect(paths['title']).toBeDefined();
       expect(paths['titleAr']).toBeDefined();
@@ -59,7 +59,7 @@ describe('Phase 8: I18n Checks and Schema Integrity', () => {
       ['forbidden', 403, 'forbidden'],
       ['badRequest', 400, 'validationFailed'],
       ['conflict', 409, 'duplicateRecord'],
-    ])('test_apierror_%s_factory_carries_default_or_explicit_messageKey', (factoryName, expectedStatus, expectedKey) => {
+    ])('ApiError.%s factory carries its status and explicit messageKey', (factoryName, expectedStatus, expectedKey) => {
       const fn = (ApiError as any)[factoryName] as (msg: string, key?: string) => InstanceType<typeof ApiError>;
       const err = fn('Test error message', expectedKey);
       expect(err.statusCode).toBe(expectedStatus);

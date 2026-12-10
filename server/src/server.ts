@@ -1,9 +1,10 @@
 import mongoose from 'mongoose';
 import { app } from './app';
-import { env } from './config/env';
+import { env, warnIfDemoModeInProduction } from './config/env';
 import { ensureAiInsightCacheIndexes } from './modules/ai/aiInsightCache.model';
 
 async function start(): Promise<void> {
+  warnIfDemoModeInProduction(env);
   try {
     await mongoose.connect(env.MONGODB_URI);
     console.log('[campuscare] connected to MongoDB');

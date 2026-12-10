@@ -96,7 +96,16 @@ export async function createFeedback(
     throw ApiError.notFound('Maintenance request not found', 'requestNotFound');
   }
 
-  // Ownership: requester only
+  // Fault-origin requests never collect service feedback (FR-065).
+  if (request.originType && request.originType !== 'STANDARD') {
+    throw new ApiError(
+      403,
+      'FEEDBACK_EXCLUDED',
+      'Feedback is not collected for fault-origin requests',
+      'feedbackExcludedForFault',
+    );
+  }
+
   if (request.requesterId.toString() !== actorId) {
     throw ApiError.forbidden(
       'Only the person who submitted the request can leave feedback',
@@ -104,7 +113,6 @@ export async function createFeedback(
     );
   }
 
-  // Status requirement: CLOSED only
   if (request.status !== 'CLOSED') {
     throw ApiError.badRequest(
       'Feedback can only be submitted after a request is closed',
@@ -112,7 +120,6 @@ export async function createFeedback(
     );
   }
 
-  // Once per request
   const existing = await ServiceFeedback.findOne({
     maintenanceRequestId: request._id,
   }).select('_id');
@@ -124,7 +131,6 @@ export async function createFeedback(
     );
   }
 
-  // Attribute technician from the linked work order
   let technicianId: Types.ObjectId | undefined;
   let workOrderId: Types.ObjectId | undefined;
 
@@ -228,10 +234,23 @@ export async function listFeedback(
 
   const result = paginate(documents.map(serializeFeedback), page, limit, total);
 
-  // If Manager or Admin, compute averages
   if (actor.role === 'MAINTENANCE_MANAGER' || actor.role === 'SUPER_ADMIN') {
+    // Feedback metrics exclude fault-origin requests (FR-065), even if a
+    // legacy row somehow exists for one.
+    const faultRequests = await MaintenanceRequest.find({
+      originType: { $in: ['CHECKLIST_FAULT', 'MANUAL_FAULT'] },
+    }).select('_id');
+    const metricsFilter = {
+      ...filter,
+      maintenanceRequestId: {
+        ...(filter.maintenanceRequestId
+          ? { $eq: filter.maintenanceRequestId }
+          : {}),
+        $nin: faultRequests.map((request) => request._id),
+      },
+    };
     const avgStats = await ServiceFeedback.aggregate<{ _id: null; avg: number }>([
-      { $match: filter },
+      { $match: metricsFilter },
       { $group: { _id: null, avg: { $avg: '$rating' } } },
     ]);
     const overallAvg =
@@ -242,7 +261,7 @@ export async function listFeedback(
       avg: number;
       count: number;
     }>([
-      { $match: filter },
+      { $match: metricsFilter },
       { $group: { _id: '$technicianId', avg: { $avg: '$rating' }, count: { $sum: 1 } } },
     ]);
 

@@ -175,11 +175,11 @@ beforeAll(async () => {
 
   await seedDatabase({ silent: true });
 
+
   const roles: Role[] = [
     'SUPER_ADMIN',
     'MAINTENANCE_MANAGER',
     'TECHNICIAN',
-    'LOST_FOUND_OFFICER',
     'STUDENT_EMPLOYEE',
   ];
 
@@ -208,14 +208,14 @@ describe('Day 3 — Technicians slice (US5)', () => {
 
       const technicians = response.body.data as Array<{
         specializations: string[];
-        matchesCategory: boolean;
+        fitsCategory: boolean;
       }>;
-      const firstNonMatch = technicians.findIndex((technician) => !technician.matchesCategory);
+      const firstNonMatch = technicians.findIndex((technician) => !technician.fitsCategory);
 
       expect(firstNonMatch).toBeGreaterThan(0);
       expect(technicians[0]?.specializations).toContain('Electrical');
       expect(
-        technicians.slice(0, firstNonMatch).every((technician) => technician.matchesCategory),
+        technicians.slice(0, firstNonMatch).every((technician) => technician.fitsCategory),
       ).toBe(true);
     },
   );
@@ -523,13 +523,13 @@ describe('Day 3 — Maintenance full lifecycle (US2)', () => {
 
   it('refuses feedback from someone who did not submit the request', async () => {
     const { requestId } = await preparedWorkOrder(
-      'Officer cannot rate the air conditioner',
+      'Manager cannot rate the air conditioner',
       'closed',
     );
 
     await request(app)
       .post('/api/v1/feedback')
-      .set('Authorization', bearer('LOST_FOUND_OFFICER'))
+      .set('Authorization', bearer('MAINTENANCE_MANAGER'))
       .send({ maintenanceRequestId: requestId, rating: 3 })
       .expect(403);
   });

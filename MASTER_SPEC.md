@@ -1,3 +1,10 @@
+> **مستند مؤرشف — مستبدَل بـ specs/002-maintenance-only و specs/003-daily-checklist (2026-12-10) / ARCHIVED — superseded by specs/002 + 003**
+>
+> This document is retained as history only. It does not describe the current product and must
+> not be used as requirements. The governing documents are `.specify/memory/constitution.md`
+> (v2.0.0) and the spec packages under `specs/002-maintenance-only/` and
+> `specs/003-daily-checklist/`.
+
 # CampusCare — Master Specification v4.0 (Lean)
 
 *Scope-frozen for a 7-day solo build. Supersedes v1–v3: where an older spec conflicts with this file, this file wins.*

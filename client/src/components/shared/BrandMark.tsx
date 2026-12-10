@@ -1,73 +1,46 @@
-import { Landmark } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 
 interface BrandMarkProps {
   inverted?: boolean;
-  portal?: boolean;
   compactOnMobile?: boolean;
   className?: string;
 }
 
-export function BrandMark({
-  inverted = false,
-  portal = false,
-  compactOnMobile = false,
-  className,
-}: BrandMarkProps) {
+export function BrandMark({ inverted = false, compactOnMobile = false, className }: BrandMarkProps) {
   const { t } = useTranslation();
   return (
-    <div className={cn('flex items-center', compactOnMobile ? 'gap-1.5 sm:gap-3' : 'gap-3', className)}>
-      {portal ? (
+    <div className={cn('flex min-w-0 items-center gap-2.5 sm:gap-3', className)}>
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-white shadow-xs ring-1 ring-white/25 sm:h-11 sm:w-11 sm:rounded-xl">
         <img
           src="/Mansoura%20National%20University%20Emblem.png"
           alt=""
           aria-hidden="true"
           width={40}
           height={40}
-          className={cn(
-            'shrink-0 rounded-full bg-white object-contain ring-1',
-            compactOnMobile ? 'h-8 w-8 sm:h-10 sm:w-10' : 'h-10 w-10',
-            inverted ? 'ring-white/25' : 'ring-border',
-          )}
+          className="h-9 w-9 object-contain sm:h-10 sm:w-10"
         />
-      ) : (
-        <div
+      </span>
+      <span className="min-w-0">
+        <span
           className={cn(
-            'flex shrink-0 items-center justify-center rounded-xl shadow-sm ring-1',
-            compactOnMobile ? 'h-8 w-8 sm:h-10 sm:w-10' : 'h-10 w-10',
-            inverted
-              ? 'bg-white/10 text-white ring-white/15'
-              : 'bg-primary text-primary-foreground ring-primary/20',
-          )}
-        >
-          <Landmark className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
-        </div>
-      )}
-      <div className="min-w-0">
-        <p
-          className={cn(
-            'truncate leading-tight tracking-tight',
-            portal ? 'text-base font-bold tracking-[-0.02em]' : 'text-[15px] font-semibold',
-            compactOnMobile && portal && 'text-sm sm:text-base',
-            inverted ? 'text-sidebar-foreground' : 'text-foreground',
+            'block truncate text-base font-extrabold leading-tight tracking-[-0.01em]',
+            compactOnMobile && 'text-sm sm:text-base',
+            inverted ? 'text-white' : 'text-foreground',
           )}
         >
           CampusCare
-        </p>
-        <p
+        </span>
+        <span
           className={cn(
-            'truncate font-medium',
-            compactOnMobile && 'hidden sm:block',
-            portal
-              ? 'text-xs ltr:tracking-normal rtl:tracking-normal'
-              : 'text-[10px] uppercase tracking-[0.18em]',
-            inverted ? 'text-sidebar-muted' : 'text-muted-foreground',
+            'block truncate text-[11px] font-semibold leading-tight sm:text-xs',
+            compactOnMobile && 'hidden min-[420px]:block',
+            inverted ? 'text-white/55' : 'text-muted-foreground',
           )}
         >
           {t('meta.tagline')}
-        </p>
-      </div>
+        </span>
+      </span>
     </div>
   );
 }

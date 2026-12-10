@@ -79,8 +79,33 @@ export function clearStoredToken(): void {
   window.localStorage.removeItem(TOKEN_STORAGE_KEY);
 }
 
+/** GET /health lives at the server root, outside /api/v1. */
+export async function fetchMaintenanceFlag(): Promise<boolean> {
+  const origin = API_URL.replace(/\/api\/v1$/, '');
+  const response = await fetch(`${origin}/health`);
+  if (!response.ok) return false;
+  const payload = (await response.json()) as { maintenance?: unknown };
+  return payload.maintenance === true;
+}
+
 export function isDemoModeEnabled(): boolean {
   return import.meta.env.VITE_DEMO_MODE === 'true';
+}
+
+/**
+ * Server probe for demo-login availability (spec 003 FR-057): the login
+ * page hides demo buttons when the server refuses demo-login (production
+ * or DEMO_MODE off), whatever the client build flag says.
+ */
+export async function fetchDemoLoginEnabled(): Promise<boolean> {
+  try {
+    const response = await fetch(`${API_URL}/auth/demo-login/status`);
+    if (!response.ok) return false;
+    const payload = (await response.json()) as { enabled?: unknown };
+    return payload.enabled === true;
+  } catch {
+    return false;
+  }
 }
 
 interface RequestOptions {
@@ -202,25 +227,3 @@ export const authApi = {
     });
   },
 };
-
-/**
- * Reads the JWT expiry client-side for the session card. This is display-only;
- * the server always verifies the token.
- */
-export function getTokenExpiry(): Date | null {
-  const token = getStoredToken();
-  if (!token) return null;
-
-  const [, encodedPayload] = token.split('.');
-  if (!encodedPayload) return null;
-
-  try {
-    const normalized = encodedPayload.replace(/-/g, '+').replace(/_/g, '/');
-    const padded = normalized.padEnd(normalized.length + ((4 - (normalized.length % 4)) % 4), '=');
-    const payload = JSON.parse(window.atob(padded)) as { exp?: unknown };
-    if (typeof payload.exp !== 'number') return null;
-    return new Date(payload.exp * 1000);
-  } catch {
-    return null;
-  }
-}

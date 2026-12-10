@@ -8,67 +8,82 @@ web
 
 ## Users
 
-CampusCare is used by people at Mansoura National University (MNU). Five roles stay, and each person only does their own job:
+CampusCare is Mansoura National University's (MNU) maintenance operations platform. Four roles,
+and each person only does their own job:
 
-- Students and employees report maintenance problems and lost or found items, then follow their own requests, claims, and reports.
-- Maintenance managers review requests, assign technicians, and track the work.
-- Technicians carry out the work orders assigned to them.
-- Lost-and-found officers review match suggestions, check claims against private details, and record handovers.
-- The super admin creates accounts, manages locations, and reads the activity log. Managers may create technician accounts. Nobody else can sign themselves up.
-
-The first screens to redesign are the login page, then the student and employee screens. The order for the other roles’ screens is still open.
+- Students and employees report maintenance problems (with photos), then follow their own
+  requests through review, repair, confirmation, and feedback.
+- Maintenance managers review requests, approve or reject them, assign technicians, run
+  preventive-maintenance plans, and track overdue and critical work.
+- Technicians carry out the work orders assigned to them and record progress and completion.
+- The super admin creates accounts, manages locations, reads the activity log, and oversees the
+  whole operation. Managers may create technician accounts. Nobody can sign themselves up.
 
 ## Product Purpose
 
-CampusCare is Mansoura National University’s tool for two jobs in one place: getting something on campus fixed, and getting a lost item back to its owner. It exists so those jobs move through a recorded path instead of informal messages. Success means a person can sign in, see only their own work, and carry a maintenance issue or a lost item through to a recorded outcome.
+CampusCare exists so campus maintenance moves through a recorded path instead of informal
+messages: a problem is reported, reviewed, assigned, fixed, and confirmed, with every step
+stamped by who did it and when. Success means a person can sign in, see only their own work,
+and carry a maintenance issue through to a recorded outcome — and management can see the state
+of campus maintenance at a glance.
 
 The committed institution is Mansoura National University (MNU).
 
 ## Positioning
 
-It is the university’s own operations tool, not a public listings board. Maintenance and lost and found run in the same signed-in product. A maintenance request becomes a work order only through review. A lost-and-found match is a suggestion, not proof of ownership: an officer checks a claim against private details before anything is handed over. Those private details stay hidden from everyone except the reporter, an officer, and the admin.
+It is the university's own maintenance operations tool, not a public board. A maintenance
+request becomes a work order only through manager review. Preventive plans generate due work
+orders so recurring upkeep is scheduled, not remembered. AI assistance (work-order summaries,
+manager insights) supports the workflow and degrades to a structured fallback without a key;
+it never invents operational numbers.
 
 ## Operating Context
 
-People use it in a browser while signed in. Places are shared records of building, floor, and room.
+People use it in a browser while signed in, on desktop and on phones. Places are shared records
+of building, floor, and room. Notifications stay inside the product. The admin keeps users,
+locations, and an activity log. Arabic is the default language, laid out right to left; English
+is also available at parity.
 
-Maintenance runs from a student’s or employee’s request, through a manager’s review, into a work order a technician completes, and back to the requester to confirm or reopen. Lost and found runs from a lost or found report, through a suggested match, a claim, an officer’s check, and a recorded handover.
-
-Notifications stay inside the product. The admin keeps users, locations, and an activity log. Arabic is the default language; English is also available. Arabic is laid out right to left.
-
-The detailed rules already written in `MASTER_SPEC.md` and `specs/001-campuscare-platform/spec.md` are the current product behavior this record is summarizing.
+Governing documents: `.specify/memory/constitution.md` (v2.0.0) and the spec packages under
+`specs/` (002 maintenance-only conversion, 003 daily checklist). Older documents carrying an
+archived/superseded banner are history, not requirements.
 
 ## Capabilities and Constraints
 
-Keep both modules, all five roles, admin-created accounts (no self-registration), and the privacy rule for lost-and-found details.
-
-The current visual design is not a commitment. Replace it. Keep the jobs, the roles, both languages, and the privacy rules.
-
-The login page is the first screen to replace. Student and employee screens come next. Whether manager, technician, officer, and admin screens are redesigned after that is undecided.
-
-The committed institution is Mansoura National University (MNU). No separate accessibility standard was chosen.
+- Four roles only; admin-created accounts (no self-registration).
+- Maintenance requests, work orders, preventive maintenance, technician directory, locations,
+  users, notifications, activity logs, AI insights with fallback.
+- Bilingual Arabic/English with RTL parity; official printed reports are Arabic.
+- Real persistence only: every number shown comes from the database; demo data comes only from
+  the seed script, which refuses to run in production.
 
 ## Brand Commitments
 
-The product name is CampusCare for Mansoura National University (MNU). The committed brand assets are `client/public/Mansoura National University Emblem.png` and `client/public/Mansoura National University Entrance.png` (`client/public/favicon.svg` remains as the browser favicon).
+The product name is **CampusCare** for Mansoura National University (MNU). The committed brand
+assets are `client/public/Mansoura National University Emblem.png` and
+`client/public/Mansoura National University Entrance.png` (`client/public/favicon.svg` remains
+the browser favicon). Identity: MNU navy and crest gold, Cairo/IBM Plex Sans Arabic + Inter.
 
 ## Evidence on Hand
 
-- `MASTER_SPEC.md` and `specs/001-campuscare-platform/spec.md` — the written product behavior.
-- `client/src/i18n/locales/ar.ts` and `client/src/i18n/locales/en.ts` — the Arabic and English copy.
-- `client/public/Mansoura National University Emblem.png`, `client/public/Mansoura National University Entrance.png`, and `client/public/favicon.svg` — the MNU emblem, entrance photograph, and favicon.
-- Demo accounts for the five roles can be created by the project’s seed script. They are demo data, not evidence of a live campus.
+- `.specify/memory/constitution.md` and `specs/` — the written product behavior.
+- `client/src/i18n/locales/ar.ts` and `client/src/i18n/locales/en.ts` — Arabic and English copy.
+- `client/public/Mansoura National University Emblem.png`,
+  `client/public/Mansoura National University Entrance.png`, and `client/public/favicon.svg`.
+- Demo accounts for the four roles can be created by the project's seed script. They are demo
+  data, not evidence of a live campus.
 
 Do not invent testimonials, unverified campus photography, usage numbers, or press.
 
 ## Product Principles
 
-- Maintenance and lost and found stay one product.
+- One job done well: campus maintenance, recorded end to end.
 - Each person only reaches the work their role allows.
-- Private identification details are shown only to the reporter, lost-and-found officers, and the admin.
+- Work must be visible: dashboards show real state — overdue, critical, due — not decoration.
 - Arabic and English both have to work, including right-to-left Arabic.
-- Replace the current look. The jobs, roles, languages, and privacy rules stay.
+- Alive, calm, official: premium smoothness without noise; no invented statistics.
 
 ## Accessibility & Inclusion
 
-The product must work in Arabic, laid out right to left, and in English. Arabic is the default. No further accessibility standard was set.
+The product must work in Arabic, laid out right to left, and in English. Arabic is the
+default. Motion respects `prefers-reduced-motion`. No further accessibility standard was set.

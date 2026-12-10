@@ -1,31 +1,27 @@
 import { subDays } from 'date-fns';
 import { Types } from 'mongoose';
 import {
-  CLAIM_STATUSES,
-  ITEM_STATUSES,
   PRIORITIES,
   REQUEST_STATUSES,
   ROLES,
-  type ClaimStatus,
-  type ItemStatus,
   type Priority,
   type RequestStatus,
   type Role,
   type WorkOrderStatus,
 } from '../../config/constants';
+import { computeOverdueSlots } from '../checklist/overdue';
+import { checklistDashboardSummary } from '../checklist/reports.service';
 import { ActivityLog } from '../../shared/models/ActivityLog.model';
 import { Notification } from '../../shared/models/Notification.model';
 import { applyNotificationLocalization } from '../../shared/utils/notificationLocalization';
 import { getRequestLang } from '../../shared/utils/requestContext';
 import { User } from '../auth/user.model';
 import {
+  AI_INSIGHTS_PROMPT_VERSION,
   AiInsightCache,
   type InsightContent,
 } from '../ai/aiInsightCache.model';
 import { Location } from '../locations/location.model';
-import { ClaimRequest } from '../lost-found/claims/claimRequest.model';
-import { LostFoundItem } from '../lost-found/items/lostFoundItem.model';
-import { ItemMatch } from '../lost-found/matches/itemMatch.model';
 import { ServiceFeedback } from '../maintenance/feedback/serviceFeedback.model';
 import { MaintenanceRequest } from '../maintenance/requests/maintenanceRequest.model';
 import { WorkOrder } from '../maintenance/work-orders/workOrder.model';
@@ -108,6 +104,83 @@ interface InsightFeedbackDetail {
   maintenanceRequestId?: { requestNumber?: string; title?: string; titleAr?: string } | null;
 }
 
+/**
+ * Daily-checklist summary (spec 003 Phase 7, T056; FR-004/FR-050/SC-004).
+ * Real aggregates from the reports service slot derivation, so dashboard
+ * numbers always equal the daily report numbers for today. Compliance is
+ * done / denominator (ended shifts excl. excused/seeded/not-expected);
+ * denominator 0 renders «—» with a null rate.
+ */
+export interface ChecklistDashboardSlot {
+  areaCode: string;
+  templateCode: string;
+  templateLabel: string;
+  templateLabelAr: string;
+  shift: string;
+  state: string;
+  emergency: boolean;
+  performerName: string | null;
+  performerNameAr: string | null;
+  criticalCount: number;
+}
+
+export interface ChecklistDashboardSummary {
+  serviceDate: string | null;
+  expectedToday: number;
+  doneToday: number;
+  pendingToday: number;
+  missedToday: number;
+  excusedToday: number;
+  emergencyToday: number;
+  criticalToday: number;
+  overduePreviousDays: number;
+  openFaults: number;
+  complianceRate: number | null;
+  complianceLabel: string;
+  denominator: number;
+  slots: ChecklistDashboardSlot[];
+}
+
+export function emptyChecklistSummary(): ChecklistDashboardSummary {
+  return {
+    serviceDate: null,
+    expectedToday: 0,
+    doneToday: 0,
+    pendingToday: 0,
+    missedToday: 0,
+    excusedToday: 0,
+    emergencyToday: 0,
+    criticalToday: 0,
+    overduePreviousDays: 0,
+    openFaults: 0,
+    complianceRate: null,
+    complianceLabel: '—',
+    denominator: 0,
+    slots: [],
+  };
+}
+
+/**
+ * Manager/admin checklist summary + overdue-previous-days strip count
+ * (login badge/banner, FR-050). Derived on read; no scheduler exists.
+ */
+export async function managerChecklistSummary(): Promise<ChecklistDashboardSummary> {
+  const now = new Date();
+  const [summary, overdue] = await Promise.all([
+    checklistDashboardSummary(now),
+    computeOverdueSlots(now, 0),
+  ]);
+  return { ...summary, overduePreviousDays: overdue.count };
+}
+
+export interface EngineerDashboard {
+  role: 'ENGINEER';
+  period: DashboardPeriod;
+  rangeStart: Date | null;
+  rangeEnd: Date;
+  checklist: ChecklistDashboardSummary;
+}
+
 export interface AdminDashboard {
   role: 'SUPER_ADMIN';
   period: DashboardPeriod;
@@ -121,11 +194,6 @@ export interface AdminDashboard {
     buildings: number;
     maintenanceRequests: number;
     workOrders: number;
-    lostItems: number;
-    foundItems: number;
-    openLostFoundItems: number;
-    pendingMatches: number;
-    pendingClaims: number;
   };
   latestInsights: {
     period: '7d' | '30d';
@@ -136,9 +204,10 @@ export interface AdminDashboard {
   } | null;
   analytics: {
     usersByRole: Array<{ role: Role; count: number }>;
-    activityByBuilding: Array<{ name: string; nameAr?: string; building: string; buildingAr?: string; maintenance: number; lostFound: number }>;
+    activityByBuilding: Array<{ name: string; nameAr?: string; building: string; buildingAr?: string; maintenance: number }>;
     moduleVolume: Array<{ module: string; count: number }>;
   };
+  checklist: ChecklistDashboardSummary;
 }
 
 export interface TechnicianDashboard {
@@ -183,29 +252,6 @@ export interface TechnicianDashboard {
   };
 }
 
-export interface OfficerDashboard {
-  role: 'LOST_FOUND_OFFICER';
-  period: DashboardPeriod;
-  rangeStart: Date | null;
-  rangeEnd: Date;
-  counts: {
-    totalLostItems: number;
-    totalFoundItems: number;
-    openLostItems: number;
-    openFoundItems: number;
-    pendingMatches: number;
-    pendingClaims: number;
-    underVerificationClaims: number;
-    claimsAwaitingHandover: number;
-    completedHandovers: number;
-  };
-  analytics: {
-    itemsByStatus: Array<{ status: string; count: number }>;
-    itemsByCategory: Array<{ category: string; lost: number; found: number }>;
-    claimsByStatus: Array<{ status: string; count: number }>;
-  };
-}
-
 export interface StudentDashboard {
   role: 'STUDENT_EMPLOYEE';
   period: DashboardPeriod;
@@ -221,31 +267,6 @@ export interface StudentDashboard {
       titleAr?: string;
       status: RequestStatus;
       priority: string;
-      createdAt: Date;
-    }>;
-  };
-  claims: {
-    total: number;
-    recent: Array<{
-      id: string;
-      claimNumber: string;
-      itemTitle: string;
-      itemTitleAr?: string;
-      status: string;
-      createdAt: Date;
-    }>;
-  };
-  reports: {
-    total: number;
-    lost: number;
-    found: number;
-    recent: Array<{
-      id: string;
-      reportNumber: string;
-      reportType: string;
-      itemTitle: string;
-      itemTitleAr?: string;
-      status: string;
       createdAt: Date;
     }>;
   };
@@ -273,9 +294,10 @@ export type DashboardResponse =
       rangeStart: Date | null;
       rangeEnd: Date;
       metrics: ManagerMetrics;
+      checklist: ChecklistDashboardSummary;
     }
+  | EngineerDashboard
   | TechnicianDashboard
-  | OfficerDashboard
   | StudentDashboard;
 
 interface CountRow {
@@ -317,6 +339,23 @@ export function resolvePeriodRange(
   return { from: subDays(now, days), to: now };
 }
 
+/**
+ * Dashboard/AI aggregates count standard maintenance requests only
+ * (spec 003 T035/FR-066): checklist/manual fault tickets live in the
+ * manager queue and checklist reports, not in general request statistics.
+ * Legacy rows without originType count as standard.
+ */
+const STANDARD_REQUEST_MATCH = {
+  originType: { $nin: ['CHECKLIST_FAULT', 'MANUAL_FAULT'] },
+} as const;
+
+async function faultOriginRequestIds(): Promise<Types.ObjectId[]> {
+  const rows = await MaintenanceRequest.find({
+    originType: { $in: ['CHECKLIST_FAULT', 'MANUAL_FAULT'] },
+  }).select('_id');
+  return rows.map((row) => row._id);
+}
+
 function createdAtMatch(
   range: PeriodRange,
 ): { createdAt?: { $gte: Date; $lte: Date } } {
@@ -326,7 +365,7 @@ function createdAtMatch(
 }
 
 async function countRequestsInRange(range: PeriodRange): Promise<number> {
-  return MaintenanceRequest.countDocuments(createdAtMatch(range));
+  return MaintenanceRequest.countDocuments({ ...STANDARD_REQUEST_MATCH, ...createdAtMatch(range) });
 }
 
 async function getRepeatedLocationIssues(
@@ -338,7 +377,7 @@ async function getRepeatedLocationIssues(
     _id: { building: string; floor: string; room: string; category: string };
     count: number;
   }>([
-    { $match: createdAtMatch(range) },
+    { $match: { ...STANDARD_REQUEST_MATCH, ...createdAtMatch(range) } },
     {
       $lookup: {
         from: 'locations',
@@ -409,6 +448,7 @@ async function getInsightOperationalDetails(
     'COMPLETED',
   ];
 
+  const faultRequestIds = await faultOriginRequestIds();
   const [overdueWorkOrders, oldestOpenRequests, lowRatings] = await Promise.all([
     WorkOrder.find({
       status: { $in: ['PENDING_ASSIGNMENT', 'ASSIGNED', 'IN_PROGRESS'] },
@@ -419,12 +459,12 @@ async function getInsightOperationalDetails(
       .populate('assignedTechnicianId', 'name')
       .populate('locationId', 'buildingName buildingNameAr floor floorAr room roomAr')
       .lean<InsightWorkOrderDetail[]>(),
-    MaintenanceRequest.find({ status: { $in: openRequestStatuses } })
+    MaintenanceRequest.find({ ...STANDARD_REQUEST_MATCH, status: { $in: openRequestStatuses } })
       .sort({ createdAt: 1 })
       .limit(8)
       .populate('locationId', 'buildingName buildingNameAr floor floorAr room roomAr')
       .lean<InsightRequestDetail[]>(),
-    ServiceFeedback.find({ rating: { $lte: 3 }, ...createdAtMatch(range) })
+    ServiceFeedback.find({ rating: { $lte: 3 }, maintenanceRequestId: { $nin: faultRequestIds }, ...createdAtMatch(range) })
       .sort({ createdAt: -1 })
       .limit(8)
       .populate('technicianId', 'name')
@@ -468,7 +508,8 @@ async function getInsightOperationalDetails(
 }
 
 export async function getManagerMetrics(range: PeriodRange): Promise<ManagerMetrics> {
-  const requestMatch = createdAtMatch(range);
+  const requestMatch = { ...STANDARD_REQUEST_MATCH, ...createdAtMatch(range) };
+  const faultRequestIds = await faultOriginRequestIds();
 
   const [statusRows, categoryRows, buildingRows, activeWorkOrders, completedRows, overdueWorkOrders, resolutionRows, ratingRows] =
     await Promise.all([
@@ -532,7 +573,12 @@ export async function getManagerMetrics(range: PeriodRange): Promise<ManagerMetr
         { $group: { _id: null, hours: { $avg: '$hours' } } },
       ]),
       ServiceFeedback.aggregate<RatingRow>([
-        { $match: createdAtMatch(range) },
+        {
+          $match: {
+            maintenanceRequestId: { $nin: faultRequestIds },
+            ...createdAtMatch(range),
+          },
+        },
         { $group: { _id: '$rating', count: { $sum: 1 } } },
       ]),
     ]);
@@ -609,6 +655,7 @@ async function getTechnicianPerformance(
   }
 
   const technicianIds = technicians.map((technician) => technician._id);
+  const faultRequestIds = await faultOriginRequestIds();
 
   const [activeRows, completedRows, ratingRows] = await Promise.all([
     WorkOrder.aggregate<TechnicianCountRow>([
@@ -636,6 +683,7 @@ async function getTechnicianPerformance(
       {
         $match: {
           technicianId: { $in: technicianIds },
+          maintenanceRequestId: { $nin: faultRequestIds },
           ...createdAtMatch(range),
         },
       },
@@ -698,47 +746,46 @@ async function getAdminDashboard(
     buildingNames,
     maintenanceRequests,
     workOrders,
-    lostItems,
-    foundItems,
-    openLostFoundItems,
-    pendingMatches,
-    pendingClaims,
     latestInsight,
     userRoleRows,
     mrBuildingRows,
-    lfBuildingRows,
     requestsInRange,
     workOrdersInRange,
-    lostInRange,
-    foundInRange,
-    claimsInRange,
   ] = await Promise.all([
     User.countDocuments({}),
     User.countDocuments({ isActive: true }),
     User.countDocuments({ role: 'TECHNICIAN' }),
     Location.countDocuments({ isActive: true }),
     Location.distinct('buildingName'),
-    MaintenanceRequest.countDocuments({}),
+    MaintenanceRequest.countDocuments({ ...STANDARD_REQUEST_MATCH }),
     WorkOrder.countDocuments({}),
-    LostFoundItem.countDocuments({ reportType: 'LOST' }),
-    LostFoundItem.countDocuments({ reportType: 'FOUND' }),
-    LostFoundItem.countDocuments({ status: { $in: ['OPEN', 'MATCH_CONFIRMED'] } }),
-    ItemMatch.countDocuments({ status: 'SUGGESTED' }),
-    ClaimRequest.countDocuments({ status: { $in: ['PENDING_REVIEW', 'UNDER_VERIFICATION'] } }),
-    AiInsightCache.findOne({ scope: 'ADMIN', lang })
+    AiInsightCache.findOne({
+      scope: 'ADMIN',
+      lang,
+      promptVersion: AI_INSIGHTS_PROMPT_VERSION,
+    })
       .sort({ generatedAt: -1 })
       .lean()
       .then(
         (cached) =>
           cached ??
-          AiInsightCache.findOne({ scope: 'ADMIN' })
+          AiInsightCache.findOne({
+            scope: 'ADMIN',
+            promptVersion: AI_INSIGHTS_PROMPT_VERSION,
+          })
             .sort({ generatedAt: -1 })
             .lean(),
       )
-      .then((cached) => cached ?? AiInsightCache.findOne({}).sort({ generatedAt: -1 }).lean()),
+      .then(
+        (cached) =>
+          cached ??
+          AiInsightCache.findOne({ promptVersion: AI_INSIGHTS_PROMPT_VERSION })
+            .sort({ generatedAt: -1 })
+            .lean(),
+      ),
     User.aggregate<CountRow>([{ $group: { _id: '$role', count: { $sum: 1 } } }]),
     MaintenanceRequest.aggregate<BuildingCountRow>([
-      { $match: createdAtMatch(range) },
+      { $match: { ...STANDARD_REQUEST_MATCH, ...createdAtMatch(range) } },
       {
         $lookup: {
           from: 'locations',
@@ -757,31 +804,8 @@ async function getAdminDashboard(
         },
       },
     ]),
-    LostFoundItem.aggregate<BuildingCountRow>([
-      { $match: createdAtMatch(range) },
-      {
-        $lookup: {
-          from: 'locations',
-          localField: 'locationId',
-          foreignField: '_id',
-          as: 'location',
-        },
-      },
-      { $unwind: { path: '$location', preserveNullAndEmptyArrays: false } },
-      {
-        $group: {
-          _id: '$location.buildingName',
-          name: { $first: '$location.buildingName' },
-          nameAr: { $max: '$location.buildingNameAr' },
-          count: { $sum: 1 },
-        },
-      },
-    ]),
-    MaintenanceRequest.countDocuments(createdAtMatch(range)),
+    MaintenanceRequest.countDocuments({ ...STANDARD_REQUEST_MATCH, ...createdAtMatch(range) }),
     WorkOrder.countDocuments(createdAtMatch(range)),
-    LostFoundItem.countDocuments({ reportType: 'LOST', ...createdAtMatch(range) }),
-    LostFoundItem.countDocuments({ reportType: 'FOUND', ...createdAtMatch(range) }),
-    ClaimRequest.countDocuments(createdAtMatch(range)),
   ]);
 
   const userRoleMap = new Map(userRoleRows.map((row) => [row._id, row.count]));
@@ -790,7 +814,7 @@ async function getAdminDashboard(
     count: userRoleMap.get(role) ?? 0,
   }));
 
-  const buildingActivityMap = new Map<string, { name: string; nameAr?: string; maintenance: number; lostFound: number }>();
+  const buildingActivityMap = new Map<string, { name: string; nameAr?: string; maintenance: number }>();
   mrBuildingRows.forEach((row) => {
     if (!row.name) return;
     const key = row._id ? row._id.toString() : row.name;
@@ -798,24 +822,8 @@ async function getAdminDashboard(
       name: row.name,
       nameAr: row.nameAr ?? undefined,
       maintenance: 0,
-      lostFound: 0,
     };
     current.maintenance = row.count;
-    buildingActivityMap.set(key, current);
-  });
-  lfBuildingRows.forEach((row) => {
-    if (!row.name) return;
-    const key = row._id ? row._id.toString() : row.name;
-    const current = buildingActivityMap.get(key) ?? {
-      name: row.name,
-      nameAr: row.nameAr ?? undefined,
-      maintenance: 0,
-      lostFound: 0,
-    };
-    if (!current.nameAr && row.nameAr) {
-      current.nameAr = row.nameAr;
-    }
-    current.lostFound = row.count;
     buildingActivityMap.set(key, current);
   });
   const activityByBuilding = Array.from(buildingActivityMap.values())
@@ -825,17 +833,13 @@ async function getAdminDashboard(
       building: item.name,
       buildingAr: item.nameAr,
       maintenance: item.maintenance,
-      lostFound: item.lostFound,
     }))
-    .sort((a, b) => b.maintenance + b.lostFound - (a.maintenance + a.lostFound))
+    .sort((a, b) => b.maintenance - a.maintenance)
     .slice(0, 6);
 
   const moduleVolume = [
     { module: 'Requests', count: requestsInRange },
     { module: 'Work Orders', count: workOrdersInRange },
-    { module: 'Lost Items', count: lostInRange },
-    { module: 'Found Items', count: foundInRange },
-    { module: 'Claims', count: claimsInRange },
   ];
 
   return {
@@ -851,11 +855,6 @@ async function getAdminDashboard(
       buildings: buildingNames.length,
       maintenanceRequests,
       workOrders,
-      lostItems,
-      foundItems,
-      openLostFoundItems,
-      pendingMatches,
-      pendingClaims,
     },
     latestInsights: latestInsight
       ? {
@@ -866,6 +865,7 @@ async function getAdminDashboard(
           insights: latestInsight.insights,
         }
       : null,
+    checklist: await managerChecklistSummary(),
     analytics: {
       usersByRole,
       activityByBuilding,
@@ -881,6 +881,7 @@ async function getTechnicianDashboard(
 ): Promise<TechnicianDashboard> {
   const technicianId = new Types.ObjectId(actorId);
   const now = range.to;
+  const faultRequestIds = await faultOriginRequestIds();
 
   const [
     assigned,
@@ -963,6 +964,7 @@ async function getTechnicianDashboard(
       {
         $match: {
           technicianId,
+          maintenanceRequestId: { $nin: faultRequestIds },
           ...createdAtMatch(range),
         },
       },
@@ -1065,101 +1067,6 @@ async function getTechnicianDashboard(
   };
 }
 
-async function getOfficerDashboard(
-  period: DashboardPeriod,
-  range: PeriodRange,
-): Promise<OfficerDashboard> {
-  const [
-    totalLostItems,
-    totalFoundItems,
-    openLostItems,
-    openFoundItems,
-    pendingMatches,
-    pendingClaims,
-    underVerificationClaims,
-    claimsAwaitingHandover,
-    completedHandovers,
-    itemStatusRows,
-    categoryReportRows,
-    claimStatusRows,
-  ] = await Promise.all([
-    LostFoundItem.countDocuments({ reportType: 'LOST' }),
-    LostFoundItem.countDocuments({ reportType: 'FOUND' }),
-    LostFoundItem.countDocuments({ reportType: 'LOST', status: 'OPEN' }),
-    LostFoundItem.countDocuments({ reportType: 'FOUND', status: 'OPEN' }),
-    ItemMatch.countDocuments({ status: 'SUGGESTED' }),
-    ClaimRequest.countDocuments({ status: 'PENDING_REVIEW' }),
-    ClaimRequest.countDocuments({ status: 'UNDER_VERIFICATION' }),
-    ClaimRequest.countDocuments({ status: 'APPROVED' }),
-    ClaimRequest.countDocuments({ status: 'COMPLETED' }),
-    LostFoundItem.aggregate<CountRow>([
-      { $match: createdAtMatch(range) },
-      { $group: { _id: '$status', count: { $sum: 1 } } },
-    ]),
-    LostFoundItem.aggregate<{ _id: { category: string; reportType: string }; count: number }>([
-      { $match: createdAtMatch(range) },
-      { $group: { _id: { category: '$category', reportType: '$reportType' }, count: { $sum: 1 } } },
-    ]),
-    ClaimRequest.aggregate<CountRow>([
-      { $match: createdAtMatch(range) },
-      { $group: { _id: '$status', count: { $sum: 1 } } },
-    ]),
-  ]);
-
-  const itemStatusMap = new Map(itemStatusRows.map((row) => [row._id, row.count]));
-  const itemsByStatus = ITEM_STATUSES.map((status) => ({
-    status,
-    count: itemStatusMap.get(status) ?? 0,
-  }));
-
-  const categoryMap = new Map<string, { lost: number; found: number }>();
-  categoryReportRows.forEach((row) => {
-    const cat = row._id.category;
-    if (!cat) return;
-    const current = categoryMap.get(cat) ?? { lost: 0, found: 0 };
-    if (row._id.reportType === 'LOST') current.lost = row.count;
-    if (row._id.reportType === 'FOUND') current.found = row.count;
-    categoryMap.set(cat, current);
-  });
-  const itemsByCategory = Array.from(categoryMap.entries())
-    .map(([category, counts]) => ({
-      category,
-      lost: counts.lost,
-      found: counts.found,
-    }))
-    .sort((a, b) => b.lost + b.found - (a.lost + a.found))
-    .slice(0, 6);
-
-  const claimStatusMap = new Map(claimStatusRows.map((row) => [row._id, row.count]));
-  const claimsByStatus = CLAIM_STATUSES.map((status) => ({
-    status,
-    count: claimStatusMap.get(status) ?? 0,
-  }));
-
-  return {
-    role: 'LOST_FOUND_OFFICER',
-    period,
-    rangeStart: range.from,
-    rangeEnd: range.to,
-    counts: {
-      totalLostItems,
-      totalFoundItems,
-      openLostItems,
-      openFoundItems,
-      pendingMatches,
-      pendingClaims,
-      underVerificationClaims,
-      claimsAwaitingHandover,
-      completedHandovers,
-    },
-    analytics: {
-      itemsByStatus,
-      itemsByCategory,
-      claimsByStatus,
-    },
-  };
-}
-
 async function getStudentDashboard(
   actorId: string,
   period: DashboardPeriod,
@@ -1171,10 +1078,6 @@ async function getStudentDashboard(
   const [
     requestStatusRows,
     recentRequests,
-    claimStatusRows,
-    recentClaims,
-    reportTypeRows,
-    recentReports,
     unreadCount,
     recentNotifications,
   ] = await Promise.all([
@@ -1186,24 +1089,6 @@ async function getStudentDashboard(
       .sort({ createdAt: -1 })
       .limit(5)
       .select('requestNumber title titleAr status priority createdAt')
-      .lean(),
-    ClaimRequest.aggregate<CountRow>([
-      { $match: { claimantId: userId, ...rangeMatch } },
-      { $group: { _id: '$status', count: { $sum: 1 } } },
-    ]),
-    ClaimRequest.find({ claimantId: userId, ...rangeMatch })
-      .sort({ createdAt: -1 })
-      .limit(5)
-      .populate('itemId', 'itemTitle itemTitleAr')
-      .lean(),
-    LostFoundItem.aggregate<CountRow>([
-      { $match: { reporterId: userId, ...rangeMatch } },
-      { $group: { _id: '$reportType', count: { $sum: 1 } } },
-    ]),
-    LostFoundItem.find({ reporterId: userId, ...rangeMatch })
-      .sort({ createdAt: -1 })
-      .limit(5)
-      .select('reportNumber reportType itemTitle itemTitleAr status createdAt')
       .lean(),
     Notification.countDocuments({ userId, isRead: false }),
     Notification.find({ userId })
@@ -1223,9 +1108,6 @@ async function getStudentDashboard(
   });
 
   const totalRequests = Object.values(byStatus).reduce((sum, count) => sum + count, 0);
-  const totalClaims = claimStatusRows.reduce((sum, row) => sum + row.count, 0);
-  const lost = reportTypeRows.find((row) => row._id === 'LOST')?.count ?? 0;
-  const found = reportTypeRows.find((row) => row._id === 'FOUND')?.count ?? 0;
 
   return {
     role: 'STUDENT_EMPLOYEE',
@@ -1243,34 +1125,6 @@ async function getStudentDashboard(
         status: request.status,
         priority: request.priority,
         createdAt: request.createdAt,
-      })),
-    },
-    claims: {
-      total: totalClaims,
-      recent: recentClaims.map((claim) => {
-        const item = claim.itemId as unknown as { itemTitle?: string; itemTitleAr?: string } | null;
-        return {
-          id: claim._id.toString(),
-          claimNumber: claim.claimNumber,
-          itemTitle: item?.itemTitle ?? 'Lost & found item',
-          itemTitleAr: item?.itemTitleAr,
-          status: claim.status,
-          createdAt: claim.createdAt,
-        };
-      }),
-    },
-    reports: {
-      total: lost + found,
-      lost,
-      found,
-      recent: recentReports.map((report) => ({
-        id: report._id.toString(),
-        reportNumber: report.reportNumber,
-        reportType: report.reportType,
-        itemTitle: report.itemTitle,
-        itemTitleAr: (report as unknown as { itemTitleAr?: string }).itemTitleAr,
-        status: report.status,
-        createdAt: report.createdAt,
       })),
     },
     notifications: {
@@ -1313,11 +1167,20 @@ export async function getDashboard(
         rangeStart: range.from,
         rangeEnd: range.to,
         metrics: await getManagerMetrics(range),
+        checklist: await managerChecklistSummary(),
+      };
+    case 'ENGINEER':
+      // Engineers land on /checklist/today (FR-061); the dashboard payload
+      // still answers with the checklist summary shape instead of a 500.
+      return {
+        role: 'ENGINEER',
+        period,
+        rangeStart: range.from,
+        rangeEnd: range.to,
+        checklist: emptyChecklistSummary(),
       };
     case 'TECHNICIAN':
       return getTechnicianDashboard(actor.id, period, range);
-    case 'LOST_FOUND_OFFICER':
-      return getOfficerDashboard(period, range);
     case 'STUDENT_EMPLOYEE':
       return getStudentDashboard(actor.id, period, range);
     default: {
@@ -1417,21 +1280,6 @@ export async function getInsightGenerationStats(
   return { stats, rangeStart, rangeEnd, previousRangeStart, previousRangeEnd };
 }
 
-interface AdminClaimDetail {
-  claimNumber: string;
-  status: ClaimStatus;
-  createdAt: Date;
-  claimantId?: { name?: string; email?: string } | null;
-  itemId?: { reportNumber?: string; itemTitle?: string; itemTitleAr?: string } | null;
-}
-
-interface AdminMatchDetail {
-  score: number;
-  matchLevel: string;
-  lostItemId?: { reportNumber?: string; itemTitle?: string; itemTitleAr?: string } | null;
-  foundItemId?: { reportNumber?: string; itemTitle?: string; itemTitleAr?: string } | null;
-}
-
 interface AdminPlanDetail {
   title: string;
   titleAr?: string;
@@ -1449,6 +1297,9 @@ interface AdminActivityDetail {
   description: string;
   createdAt: Date;
   actorId?: { name?: string; role?: Role } | null;
+  // Conversion actor snapshot (FR-031c) when the actor account is gone.
+  actorName?: string;
+  actorRole?: string;
 }
 
 export async function getAdminInsightGenerationStats(
@@ -1472,12 +1323,6 @@ export async function getAdminInsightGenerationStats(
     technicianRoster,
     inactiveLocationsCount,
     duePlans,
-    openLostItemsCount,
-    openFoundItemsCount,
-    claimsAwaitingHandoverCount,
-    completedHandoversCount,
-    pendingClaimsList,
-    suggestedMatchesList,
     recentLogs,
   ] = await Promise.all([
     getAdminDashboard(period, range),
@@ -1497,22 +1342,6 @@ export async function getAdminInsightGenerationStats(
       .populate('assignedTechnicianId', 'name')
       .populate('locationId', 'buildingName buildingNameAr floor floorAr room roomAr')
       .lean<AdminPlanDetail[]>(),
-    LostFoundItem.countDocuments({ reportType: 'LOST', status: 'OPEN' }),
-    LostFoundItem.countDocuments({ reportType: 'FOUND', status: 'OPEN' }),
-    ClaimRequest.countDocuments({ status: 'APPROVED' }),
-    ClaimRequest.countDocuments({ status: 'COMPLETED' }),
-    ClaimRequest.find({ status: { $in: ['PENDING_REVIEW', 'UNDER_VERIFICATION', 'APPROVED'] } })
-      .sort({ createdAt: 1 })
-      .limit(8)
-      .populate('claimantId', 'name email')
-      .populate('itemId', 'reportNumber itemTitle itemTitleAr')
-      .lean<AdminClaimDetail[]>(),
-    ItemMatch.find({ status: 'SUGGESTED' })
-      .sort({ score: -1 })
-      .limit(6)
-      .populate('lostItemId', 'reportNumber itemTitle itemTitleAr')
-      .populate('foundItemId', 'reportNumber itemTitle itemTitleAr')
-      .lean<AdminMatchDetail[]>(),
     ActivityLog.find({})
       .sort({ createdAt: -1 })
       .limit(10)
@@ -1568,8 +1397,7 @@ export async function getAdminInsightGenerationStats(
       activityByBuilding: adminDashboard.analytics.activityByBuilding.map((entry) => ({
         building: localize(entry.name || entry.building, entry.nameAr || entry.buildingAr, lang),
         maintenanceRequests: entry.maintenance,
-        lostFoundReports: entry.lostFound,
-        totalActivity: entry.maintenance + entry.lostFound,
+        totalActivity: entry.maintenance,
       })),
     },
     maintenance: {
@@ -1598,37 +1426,11 @@ export async function getAdminInsightGenerationStats(
       feedbackAverage: maintFeedback.averageRating,
       lowRatings: maintFeedback.lowRatings,
     },
-    lostFound: {
-      totalLostItems: adminDashboard.totals.lostItems,
-      totalFoundItems: adminDashboard.totals.foundItems,
-      openLostItems: openLostItemsCount,
-      openFoundItems: openFoundItemsCount,
-      pendingMatchesCount: adminDashboard.totals.pendingMatches,
-      pendingClaimsCount: adminDashboard.totals.pendingClaims,
-      claimsAwaitingHandover: claimsAwaitingHandoverCount,
-      completedHandovers: completedHandoversCount,
-      suggestedMatches: suggestedMatchesList.map((match) => ({
-        score: match.score,
-        level: match.matchLevel,
-        lostCode: match.lostItemId?.reportNumber ?? null,
-        lostTitle: localize(match.lostItemId?.itemTitle, match.lostItemId?.itemTitleAr, lang),
-        foundCode: match.foundItemId?.reportNumber ?? null,
-        foundTitle: localize(match.foundItemId?.itemTitle, match.foundItemId?.itemTitleAr, lang),
-      })),
-      activeClaims: pendingClaimsList.map((claim) => ({
-        code: claim.claimNumber,
-        status: claim.status,
-        claimant: claim.claimantId?.name ?? 'Unknown claimant',
-        itemCode: claim.itemId?.reportNumber ?? null,
-        itemTitle: localize(claim.itemId?.itemTitle, claim.itemId?.itemTitleAr, lang),
-        daysOpen: ageInDays(claim.createdAt, now),
-      })),
-    },
     recentActivity: recentLogs.map((log) => ({
       action: log.action,
       entityType: log.entityType,
-      actor: log.actorId?.name ?? 'System',
-      actorRole: log.actorId?.role ?? null,
+      actor: log.actorId?.name ?? log.actorName ?? 'System',
+      actorRole: log.actorId?.role ?? log.actorRole ?? null,
       description: log.description,
       createdAt: log.createdAt,
     })),

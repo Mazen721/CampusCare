@@ -2,7 +2,7 @@
   "name": "@campuscare/server",
   "version": "1.0.0",
   "private": true,
-  "description": "CampusCare API — Express, Mongoose, TypeScript",
+  "description": "CampusCare — Maintenance & Daily Follow-up System (منظومة الصيانة والمتابعة اليومية) for Mansoura National University",
   "main": "dist/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
@@ -11,7 +11,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "seed": "tsx src/seed/seed.ts"
+    "seed": "tsx src/seed/seed.ts",
+    "convert:maintenance-only": "tsx src/migrations/convert-maintenance-only.ts",
+    "bootstrap:checklist": "tsx src/modules/checklist/bootstrap.ts"
   },
   "dependencies": {
     "@google/genai": "^2.32.0",

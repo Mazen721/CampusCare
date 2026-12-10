@@ -25,6 +25,8 @@ function requireActor(req: Request) {
   return {
     id: req.user._id.toString(),
     role: req.user.role,
+    name: req.user.name,
+    nameAr: req.user.nameAr,
   };
 }
 

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { CategoryChip } from '@/components/shared/CategoryChip';
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { PriorityBadge } from '@/components/shared/PriorityBadge';
@@ -80,9 +81,7 @@ export function RequestsListPage() {
       id: 'category',
       header: t('common.category'),
       cell: (request) => (
-        <span className="text-sm text-muted-foreground">
-          {enumLabel('maintenanceCategory', request.category)}
-        </span>
+        <CategoryChip category={request.category} />
       ),
     },
     {

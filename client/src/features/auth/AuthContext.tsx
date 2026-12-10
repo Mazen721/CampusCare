@@ -14,6 +14,7 @@ import {
   storeToken,
   UNAUTHORIZED_EVENT,
 } from '@/lib/api';
+import { clearAllChecklistDrafts } from '@/features/checklist/checklistDraft';
 import { queryClient } from '@/lib/queryClient';
 import type {
   AuthUser,
@@ -55,6 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .catch(() => {
         if (active) {
           clearStoredToken();
+          clearAllChecklistDrafts();
           setUser(null);
         }
       })
@@ -70,6 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const handleUnauthorized = () => {
       clearStoredToken();
+      clearAllChecklistDrafts();
       queryClient.clear();
       setUser(null);
     };
@@ -79,6 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = useCallback(async (credentials: LoginCredentials) => {
+    clearAllChecklistDrafts();
     queryClient.clear();
     const response = await authApi.login(credentials);
     storeToken(response.token);
@@ -87,6 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const demoLogin = useCallback(async (role: Role) => {
+    clearAllChecklistDrafts();
     queryClient.clear();
     const response = await authApi.demoLogin(role);
     storeToken(response.token);
@@ -96,6 +101,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(() => {
     clearStoredToken();
+    clearAllChecklistDrafts();
     queryClient.clear();
     setUser(null);
   }, []);

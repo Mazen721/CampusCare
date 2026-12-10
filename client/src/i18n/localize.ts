@@ -22,8 +22,6 @@ export const KNOWN_AR_BY_EN: Record<string, string> = {
     'وحدة تكنولوجيا المعلومات والتحول الرقمي',
   'Engineering Affairs & Maintenance Department':
     'الإدارة العامة للشئون الهندسية والصيانة',
-  'University Security, Safety & Lost and Found Office':
-    'إدارة الأمن الجامعي والسلامة — مكتب المفقودات',
   'General Services & Facilities Management':
     'إدارة الشئون الإدارية والخدمات الداخلية',
   'Faculty of Engineering (Level 3 Mechatronics)':

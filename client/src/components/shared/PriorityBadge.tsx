@@ -11,18 +11,18 @@ const PRIORITY_STYLES = {
     Icon: AlertOctagon,
   },
   HIGH: {
-    className: 'border-destructive/25 bg-destructive/10 text-destructive',
-    iconClassName: 'text-destructive',
+    className: 'border-orange-500/30 bg-orange-500/10 text-orange-800',
+    iconClassName: 'text-orange-700',
     Icon: AlertTriangle,
   },
   MEDIUM: {
-    className: 'border-amber-500/30 bg-amber-500/[0.12] text-amber-800',
-    iconClassName: 'text-amber-700',
+    className: 'border-sky-500/25 bg-sky-500/10 text-sky-800',
+    iconClassName: 'text-sky-700',
     Icon: Minus,
   },
   LOW: {
-    className: 'border-primary/20 bg-primary/[0.08] text-primary',
-    iconClassName: 'text-primary',
+    className: 'border-border bg-secondary/60 text-muted-foreground',
+    iconClassName: 'text-muted-foreground',
     Icon: MoveDown,
   },
 } as const;

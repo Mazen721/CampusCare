@@ -292,7 +292,7 @@ function TriageQueuePanel({
   const { t } = useTranslation();
 
   return (
-    <div className="flex min-w-0 flex-col rounded-xl border border-border/80 bg-card shadow-xs lg:col-span-8">
+    <div className="flex min-w-0 flex-col rounded-3xl border border-border/70 bg-card shadow-card lg:col-span-8">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/75 px-6 py-4">
         <div className="min-w-0">
           <h2 className="text-base font-semibold tracking-[-0.01em] text-foreground">
@@ -380,7 +380,7 @@ function SlaHealthPanel({ metrics }: { metrics: ManagerMetrics }) {
   const healthBreakdown = buildHealthBreakdown(metrics, t);
 
   return (
-    <div className="flex min-w-0 flex-col justify-between rounded-xl border border-border/80 bg-card p-6 shadow-xs lg:col-span-4">
+    <div className="flex min-w-0 flex-col justify-between rounded-3xl border border-border/70 bg-card p-6 shadow-card lg:col-span-4">
       <div className="space-y-5">
         <div className="border-b border-border/75 pb-4">
           <h2 className="flex items-center gap-2 text-base font-semibold tracking-[-0.01em] text-foreground">

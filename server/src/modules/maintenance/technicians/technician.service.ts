@@ -1,10 +1,10 @@
 import { Types } from 'mongoose';
-import type { MaintenanceCategory, TechnicianAvailability } from '../../../config/constants';
+import type { TechnicianAvailability } from '../../../config/constants';
 import { logActivity } from '../../../shared/services/activityLog.service';
 import { ApiError } from '../../../shared/utils/ApiError';
 import { paginate, parsePagination } from '../../../shared/utils/paginate';
 import { hashPassword, toSafeUser, type SafeUser } from '../../auth/auth.service';
-import { User, type UserDocument } from '../../auth/user.model';
+import { User } from '../../auth/user.model';
 import { WorkOrder, type IWorkOrder } from '../work-orders/workOrder.model';
 import { ServiceFeedback } from '../feedback/serviceFeedback.model';
 import type {
@@ -21,7 +21,7 @@ export interface TechnicianStats {
 }
 
 export interface TechnicianSummary extends SafeUser, TechnicianStats {
-  matchesCategory?: boolean;
+  fitsCategory?: boolean;
 }
 
 export interface TechnicianActiveTask {
@@ -78,7 +78,6 @@ export async function listTechnicians(query: ListTechniciansQuery): Promise<{
 }> {
   const { page, limit } = parsePagination(query, { limit: 50 });
 
-  // 1. Fetch all technicians
   const technicians = await User.find({ role: 'TECHNICIAN' });
   const techIds = technicians.map((t) => t._id);
 
@@ -86,7 +85,6 @@ export async function listTechnicians(query: ListTechniciansQuery): Promise<{
     return paginate([], page, limit, 0);
   }
 
-  // 2. Aggregate active work order counts
   const activeWOs = await WorkOrder.aggregate<{ _id: Types.ObjectId; count: number }>([
     {
       $match: {
@@ -105,7 +103,6 @@ export async function listTechnicians(query: ListTechniciansQuery): Promise<{
     activeWOs.map((entry) => [entry._id.toString(), entry.count]),
   );
 
-  // 3. Aggregate completed work order counts
   const completedWOs = await WorkOrder.aggregate<{ _id: Types.ObjectId; count: number }>([
     {
       $match: {
@@ -124,7 +121,6 @@ export async function listTechnicians(query: ListTechniciansQuery): Promise<{
     completedWOs.map((entry) => [entry._id.toString(), entry.count]),
   );
 
-  // 4. Aggregate average rating from ServiceFeedback
   const ratings = await ServiceFeedback.aggregate<{ _id: Types.ObjectId; avgRating: number }>([
     {
       $match: {
@@ -145,7 +141,6 @@ export async function listTechnicians(query: ListTechniciansQuery): Promise<{
     ]),
   );
 
-  // 5. Aggregate average resolution hours (actualStart to completedAt)
   const resolutionStats = await WorkOrder.aggregate<{
     _id: Types.ObjectId;
     avgResolutionHours: number;
@@ -188,11 +183,10 @@ export async function listTechnicians(query: ListTechniciansQuery): Promise<{
     ]),
   );
 
-  // 6. Build list items
   const items: TechnicianSummary[] = technicians.map((tech) => {
     const id = tech._id.toString();
     const safe = toSafeUser(tech);
-    const matchesCategory = query.category
+    const fitsCategory = query.category
       ? (tech.specializations ?? []).includes(query.category)
       : undefined;
 
@@ -202,15 +196,14 @@ export async function listTechnicians(query: ListTechniciansQuery): Promise<{
       completedWorkOrderCount: completedCountMap.get(id) ?? 0,
       averageRating: ratingMap.get(id) ?? null,
       averageResolutionHours: resolutionMap.get(id) ?? null,
-      matchesCategory,
+      fitsCategory,
     };
   });
 
-  // 7. Sort: matches first if category requested, then availability, then active count asc, then name
   items.sort((a, b) => {
     if (query.category) {
-      if (a.matchesCategory && !b.matchesCategory) return -1;
-      if (!a.matchesCategory && b.matchesCategory) return 1;
+      if (a.fitsCategory && !b.fitsCategory) return -1;
+      if (!a.fitsCategory && b.fitsCategory) return 1;
     }
 
     const availA = AVAILABILITY_ORDER[a.availability ?? 'AVAILABLE'] ?? 1;
@@ -239,7 +232,6 @@ export async function getTechnician(id: string): Promise<TechnicianDetail> {
 
   const techId = tech._id;
 
-  // Active tasks
   const activeWOs = await WorkOrder.find({
     assignedTechnicianId: techId,
     status: { $in: ['ASSIGNED', 'IN_PROGRESS'] },
@@ -275,13 +267,11 @@ export async function getTechnician(id: string): Promise<TechnicianDetail> {
       : null,
   }));
 
-  // Completed count
   const completedWorkOrderCount = await WorkOrder.countDocuments({
     assignedTechnicianId: techId,
     status: 'COMPLETED',
   });
 
-  // Average rating
   const ratings = await ServiceFeedback.aggregate<{ _id: Types.ObjectId; avgRating: number }>([
     { $match: { technicianId: techId } },
     { $group: { _id: '$technicianId', avgRating: { $avg: '$rating' } } },
@@ -289,7 +279,6 @@ export async function getTechnician(id: string): Promise<TechnicianDetail> {
   const averageRating =
     ratings.length > 0 && ratings[0] ? Math.round(ratings[0].avgRating * 10) / 10 : null;
 
-  // Average resolution hours
   const resolutionStats = await WorkOrder.aggregate<{
     _id: Types.ObjectId;
     avgResolutionHours: number;

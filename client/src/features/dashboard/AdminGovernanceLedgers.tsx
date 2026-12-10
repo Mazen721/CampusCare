@@ -15,13 +15,13 @@ import { PortalViewAllLink } from '@/features/dashboard/PortalViewAllLink';
 import { usersApi } from '@/features/users/usersApi';
 import { resolveParams, tr } from '@/i18n/localize';
 import { getErrorMessage } from '@/lib/api';
-import { enumLabel } from '@/lib/labels';
+import { actorRoleLabel, enumLabel } from '@/lib/labels';
 import { cn, formatDate, formatNumber, getInitials } from '@/lib/utils';
 import type { ActivityLogRecord } from '@/types/activityLogs';
 import type { AdminDashboard as AdminDashboardData } from '@/types/dashboard';
 import type { UserRecord } from '@/types/users';
 
-type AuditModuleFilter = 'ALL' | 'MAINTENANCE' | 'LOST_FOUND' | 'GOVERNANCE';
+type AuditModuleFilter = 'ALL' | 'MAINTENANCE' | 'GOVERNANCE';
 
 const AUDIT_MODULE_ENTITIES: Record<Exclude<AuditModuleFilter, 'ALL'>, ReadonlySet<string>> = {
   MAINTENANCE: new Set([
@@ -30,7 +30,6 @@ const AUDIT_MODULE_ENTITIES: Record<Exclude<AuditModuleFilter, 'ALL'>, ReadonlyS
     'PreventivePlan',
     'ServiceFeedback',
   ]),
-  LOST_FOUND: new Set(['LostFoundItem', 'ItemMatch', 'ClaimRequest']),
   GOVERNANCE: new Set(['User', 'Location']),
 };
 
@@ -38,7 +37,7 @@ function actionBadgeTone(action: string): string {
   if (/DELETE|DEACTIVATE|REJECT|CANCEL|DISMISS/.test(action)) {
     return 'border-destructive/25 bg-destructive/10 text-destructive';
   }
-  if (/APPROVE|HANDOVER|COMPLETE|CONFIRM|ACTIVATE/.test(action)) {
+  if (/APPROVE|COMPLETE|CONFIRM|ACTIVATE/.test(action)) {
     return 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700';
   }
   if (/REOPEN|VERIFY|UNDER_REVIEW|RESCHEDULE/.test(action)) {
@@ -80,12 +79,11 @@ function AuditTrailCard() {
   const filterTabs: Array<{ id: AuditModuleFilter; label: string }> = [
     { id: 'ALL', label: t('dashboard.adminAuditFilterAll') },
     { id: 'MAINTENANCE', label: t('dashboard.adminAuditFilterMaintenance') },
-    { id: 'LOST_FOUND', label: t('dashboard.adminAuditFilterLostFound') },
     { id: 'GOVERNANCE', label: t('dashboard.adminAuditFilterGovernance') },
   ];
 
   return (
-    <div className="flex min-w-0 flex-col rounded-xl border border-border/80 bg-card shadow-xs lg:col-span-8">
+    <div className="flex min-w-0 flex-col rounded-3xl border border-border/70 bg-card shadow-card lg:col-span-8">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/75 px-6 py-4">
         <div className="min-w-0">
           <h2 className="flex items-center gap-2 text-base font-semibold tracking-[-0.01em] text-foreground">
@@ -182,7 +180,7 @@ function AuditTrailCard() {
                     {entry.actor?.role ? (
                       <>
                         <span aria-hidden="true">·</span>
-                        <span>{enumLabel('role', entry.actor.role)}</span>
+                        <span>{actorRoleLabel(entry.actor.role, entry.actor.historical)}</span>
                       </>
                     ) : null}
                     <span aria-hidden="true">·</span>
@@ -240,7 +238,7 @@ function AccountDirectoryRail({ totals }: { totals: AdminDashboardData['totals']
   const usersError = usersQuery.error ? getErrorMessage(usersQuery.error) : null;
 
   return (
-    <div className="flex min-w-0 flex-col justify-between rounded-xl border border-border/80 bg-card p-6 shadow-xs lg:col-span-4">
+    <div className="flex min-w-0 flex-col justify-between rounded-3xl border border-border/70 bg-card p-6 shadow-card lg:col-span-4">
       <div className="flex flex-1 flex-col">
         <div className="flex items-center justify-between gap-2 border-b border-border/75 pb-3.5">
           <h2 className="flex min-w-0 items-center gap-2 text-base font-semibold tracking-[-0.01em] text-foreground">

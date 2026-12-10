@@ -5,11 +5,11 @@ import {
   ClipboardList,
   GraduationCap,
   Loader2,
-  PackageSearch,
+  MonitorCog,
   ShieldCheck,
   Wrench,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
@@ -22,9 +22,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
 import { useAuth } from '@/features/auth/AuthContext';
-import { getErrorMessage, isDemoModeEnabled } from '@/lib/api';
+import { fetchDemoLoginEnabled, getErrorMessage, isDemoModeEnabled } from '@/lib/api';
 import { enumLabel } from '@/lib/labels';
-import type { Role } from '@/types/auth';
+import { landingPathForRole, type Role } from '@/types/auth';
 
 export function createLoginSchema(t: TFunction) {
   return z.object({
@@ -42,8 +42,8 @@ export type LoginValues = z.infer<LoginSchema>;
 const DEMO_ROLES: Array<{ role: Role; icon: typeof ShieldCheck }> = [
   { role: 'SUPER_ADMIN', icon: ShieldCheck },
   { role: 'MAINTENANCE_MANAGER', icon: ClipboardList },
+  { role: 'ENGINEER', icon: MonitorCog },
   { role: 'TECHNICIAN', icon: Wrench },
-  { role: 'LOST_FOUND_OFFICER', icon: PackageSearch },
   { role: 'STUDENT_EMPLOYEE', icon: GraduationCap },
 ];
 
@@ -113,7 +113,19 @@ export function LoginPage() {
   const location = useLocation();
   const [serverError, setServerError] = useState<string | null>(null);
   const [activeDemoRole, setActiveDemoRole] = useState<Role | null>(null);
-  const demoEnabled = isDemoModeEnabled();
+  // Demo buttons show only when the build flag is on AND the server probe
+  // confirms demo-login is accepted (FR-057: refused in production).
+  const [demoEnabled, setDemoEnabled] = useState(false);
+  useEffect(() => {
+    if (!isDemoModeEnabled()) return;
+    let cancelled = false;
+    void fetchDemoLoginEnabled().then((enabled) => {
+      if (!cancelled) setDemoEnabled(enabled);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const loginSchema = useMemo(() => createLoginSchema(t), [t]);
 
@@ -127,7 +139,7 @@ export function LoginPage() {
   });
 
   if (user) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={landingPathForRole(user.role)} replace />;
   }
 
   const destination = (location.state as { from?: string } | null)?.from ?? '/dashboard';
@@ -136,9 +148,13 @@ export function LoginPage() {
   const onSubmit = async (values: LoginValues) => {
     setServerError(null);
     try {
-      await login(values);
+      const signedIn = await login(values);
       toast.success(t('auth.signedIn'));
-      navigate(destination === '/login' ? '/dashboard' : destination, { replace: true });
+      const fallback = landingPathForRole(signedIn.role);
+      navigate(
+        destination === '/login' || destination === '/dashboard' ? fallback : destination,
+        { replace: true },
+      );
     } catch (error) {
       setServerError(getErrorMessage(error));
     }
@@ -148,10 +164,12 @@ export function LoginPage() {
     setServerError(null);
     setActiveDemoRole(role);
     try {
-      await demoLogin(role);
+      const signedIn = await demoLogin(role);
       toast.success(enumLabel('role', role));
-      navigate('/dashboard', { replace: true });
+      navigate(landingPathForRole(signedIn.role), { replace: true });
     } catch (error) {
+      // Server refused demo-login after all: hide the strip (FR-057).
+      setDemoEnabled(false);
       setServerError(getErrorMessage(error));
     } finally {
       setActiveDemoRole(null);
@@ -159,12 +177,12 @@ export function LoginPage() {
   };
 
   return (
-    <main className="mnu-portal-surface relative flex min-h-screen flex-col items-center justify-center overflow-x-hidden px-4 pb-8 pt-16 sm:px-6 sm:py-8">
+    <main className="relative flex min-h-screen flex-col items-center justify-center overflow-x-hidden px-4 pb-8 pt-16 sm:px-6 sm:py-8">
       <PortalBackdrop />
 
       <section
         aria-labelledby="login-heading"
-        className="mnu-threshold-card relative z-10 w-full max-w-[440px] rounded-2xl bg-gradient-to-b from-white/[0.82] via-white/[0.72] to-white/[0.68] px-6 py-6 text-foreground shadow-[0_24px_60px_-14px_rgba(4,21,62,0.52)] ring-1 ring-inset ring-white/75 backdrop-blur-md backdrop-saturate-150 sm:px-7 sm:py-7"
+        className="cc-settle relative z-10 w-full max-w-[440px] rounded-2xl bg-gradient-to-b from-white/[0.82] via-white/[0.72] to-white/[0.68] px-6 py-6 text-foreground shadow-[0_24px_60px_-14px_rgba(4,21,62,0.52)] ring-1 ring-inset ring-white/75 backdrop-blur-md backdrop-saturate-150 sm:px-7 sm:py-7"
       >
         <div className="flex flex-col items-center text-center">
           <img
@@ -180,7 +198,10 @@ export function LoginPage() {
           >
             CampusCare
           </h1>
-          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+          <p className="mt-1 text-sm font-bold leading-relaxed text-[hsl(var(--mnu-navy))]">
+            {t('meta.subtitle')}
+          </p>
+          <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
             {t('auth.loginSubtitle')}
           </p>
         </div>

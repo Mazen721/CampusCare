@@ -15,8 +15,6 @@ export interface DerivedNotificationLocalization {
 
 const REQUEST_CODE = /\bMR-\d+\b/;
 const WORK_ORDER_CODE = /\bWO-\d+\b/;
-const CLAIM_CODE = /\bCLM-\d+\b/;
-const ITEM_CODE = /\bLF-\d+\b/;
 
 function firstMatch(value: string, pattern: RegExp): string | undefined {
   return value.match(pattern)?.[0];
@@ -270,113 +268,6 @@ export function deriveNotificationLocalization(
             params: { code },
           }
         : null;
-    }
-
-    case 'CLAIM_SUBMITTED':
-    case 'CLAIM_PENDING': {
-      const code = firstMatch(message, CLAIM_CODE);
-      const itemCode = firstMatch(message, ITEM_CODE);
-
-      if (!code) {
-        return {
-          titleKey: 'claimSubmitted',
-          messageKey: 'claimSubmittedGenericMsg',
-          params: {},
-        };
-      }
-
-      return code && itemCode
-        ? {
-            titleKey: 'claimSubmitted',
-            messageKey: 'claimSubmittedMsg',
-            params: { code, itemCode },
-          }
-        : {
-            titleKey: 'claimSubmitted',
-            messageKey: 'claimSubmittedGenericMsg',
-            params: {},
-          };
-    }
-
-    case 'CLAIM_APPROVED': {
-      const code = firstMatch(message, CLAIM_CODE);
-      return code
-        ? {
-            titleKey: 'claimApproved',
-            messageKey: 'claimApprovedMsg',
-            params: { code },
-          }
-        : null;
-    }
-
-    case 'CLAIM_REJECTED': {
-      const code = firstMatch(message, CLAIM_CODE);
-      if (!code) {
-        return null;
-      }
-
-      const reason =
-        extractAfter(message, 'rejected: ') ?? extractAfter(message, 'Reason: ');
-
-      return reason
-        ? {
-            titleKey: 'claimRejected',
-            messageKey: 'claimRejectedMsg',
-            params: { code, reason },
-          }
-        : {
-            titleKey: 'claimRejected',
-            messageKey: 'claimRejectedGenericMsg',
-            params: { code },
-          };
-    }
-
-    case 'CLAIM_NOT_APPROVED': {
-      const code = firstMatch(message, CLAIM_CODE);
-      return code
-        ? {
-            titleKey: 'claimNotApproved',
-            messageKey: 'claimNotApprovedMsg',
-            params: { code },
-          }
-        : null;
-    }
-
-    case 'HANDOVER_COMPLETED': {
-      const code = firstMatch(message, CLAIM_CODE);
-      if (!code) {
-        return null;
-      }
-
-      const name = extractAfter(message, 'handed to ');
-
-      return name
-        ? {
-            titleKey: 'handoverCompleted',
-            messageKey: 'handoverCompletedMsg',
-            params: { code, name },
-          }
-        : {
-            titleKey: 'handoverCompleted',
-            messageKey: 'handoverCompletedGenericMsg',
-            params: { code },
-          };
-    }
-
-    case 'MATCH_SUGGESTED':
-    case 'MATCH_CONFIRMED': {
-      const code = firstMatch(message, ITEM_CODE);
-      return code
-        ? {
-            titleKey: 'matchConfirmed',
-            messageKey: 'matchConfirmedMsg',
-            params: { code },
-          }
-        : {
-            titleKey: 'matchConfirmed',
-            messageKey: 'matchConfirmedGenericMsg',
-            params: {},
-          };
     }
 
     default:

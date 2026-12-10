@@ -10,18 +10,12 @@ import {
 import { User } from '../modules/auth/user.model';
 import { Location } from '../modules/locations/location.model';
 import { MaintenanceRequest } from '../modules/maintenance/requests/maintenanceRequest.model';
-import {
-  WorkOrder,
-  type IWorkOrder,
-} from '../modules/maintenance/work-orders/workOrder.model';
+import { WorkOrder } from '../modules/maintenance/work-orders/workOrder.model';
 import { ServiceFeedback } from '../modules/maintenance/feedback/serviceFeedback.model';
 import {
   PreventivePlan,
   type IPreventivePlan,
 } from '../modules/preventive/preventivePlan.model';
-import { LostFoundItem } from '../modules/lost-found/items/lostFoundItem.model';
-import { ItemMatch } from '../modules/lost-found/matches/itemMatch.model';
-import { ClaimRequest } from '../modules/lost-found/claims/claimRequest.model';
 import {
   AI_INSIGHTS_PROMPT_VERSION,
   AiInsightCache,
@@ -34,10 +28,6 @@ export interface DemoDataCounts {
   workOrders: number;
   feedback: number;
   preventivePlans: number;
-  lostItems: number;
-  foundItems: number;
-  matches: number;
-  claims: number;
   notifications: number;
   activityLogs: number;
   insights: number;
@@ -234,50 +224,6 @@ interface WorkOrderSpec {
   current?: boolean;
 }
 
-interface ItemSpec {
-  key: string;
-  reportType: 'LOST' | 'FOUND';
-  itemTitle: string;
-  itemTitleAr?: string;
-  description: string;
-  descriptionAr?: string;
-  privateIdentificationDetails: string;
-  category: 'Electronics' | 'Phones' | 'Laptops' | 'Headphones' | 'Wallets' | 'Bags' | 'Keys' | 'Documents' | 'Accessories' | 'Books' | 'Clothing' | 'Other';
-  color?: string;
-  colorAr?: string;
-  brand?: string;
-  brandAr?: string;
-  reporterEmail: string;
-  building: 'Engineering' | 'Administration' | 'Medical' | 'Humanities' | 'Workshops' | 'Sports';
-  locationIndex: number;
-  locationDetails: string;
-  locationDetailsAr?: string;
-  occurrenceDaysAgo: number;
-  status: 'OPEN' | 'MATCH_CONFIRMED' | 'CLAIM_UNDER_REVIEW' | 'APPROVED_FOR_HANDOVER' | 'RETURNED' | 'CLOSED';
-}
-
-interface ClaimSpec {
-  itemKey: string;
-  linkedLostKey?: string;
-  claimantEmail: string;
-  claimDescription: string;
-  claimDescriptionAr?: string;
-  identifyingDetailsProvided: string;
-  status: 'PENDING_REVIEW' | 'UNDER_VERIFICATION' | 'APPROVED' | 'REJECTED' | 'COMPLETED';
-  verificationNotes?: string;
-  verificationNotesAr?: string;
-  rejectionReason?: string;
-  rejectionReasonAr?: string;
-  reviewed: boolean;
-  handover?: {
-    receivedByName: string;
-    receivedByNameAr?: string;
-    notes?: string;
-    notesAr?: string;
-    handedOverAt: Date;
-  };
-}
-
 function daysAgo(days: number, hour = 9): Date {
   const date = subDays(new Date(), days);
   date.setHours(hour, 0, 0, 0);
@@ -298,8 +244,8 @@ function pick<T>(values: T[], index: number): T {
 
 /**
  * Creates the Day 6 demo dataset: maintenance workflow history, preventive
- * plans, lost & found records, claims, notifications, activity logs and one
- * cached AI insight. Users and locations must already exist.
+ * plans, notifications, activity logs and cached AI insights. Users and
+ * locations must already exist.
  */
 export async function seedDemoData(passwordHash: string): Promise<DemoDataCounts> {
   const now = new Date();
@@ -340,7 +286,6 @@ export async function seedDemoData(passwordHash: string): Promise<DemoDataCounts
 
   const managerId = userId(DEMO_ACCOUNTS.MAINTENANCE_MANAGER.email);
   const adminId = userId(DEMO_ACCOUNTS.SUPER_ADMIN.email);
-  const officerId = userId(DEMO_ACCOUNTS.LOST_FOUND_OFFICER.email);
   const demoStudentId = userId(DEMO_STUDENT_EMAIL);
   const technicianIds = TECHNICIAN_EMAILS.map(userId);
 
@@ -1984,838 +1929,6 @@ export async function seedDemoData(passwordHash: string): Promise<DemoDataCounts
   await WorkOrder.collection.insertMany([preventiveWorkOrder, recentPreventiveWorkOrder]);
 
   // ---------------------------------------------------------------------------
-  // Lost & found
-  // ---------------------------------------------------------------------------
-  const itemSpecs: ItemSpec[] = [
-    {
-      key: 'lost-backpack',
-      itemTitleAr: 'حقيبة ظهر North Face سوداء',
-      descriptionAr:
-        'فُقدت بالقرب من معمل الهندسة بعد محاضرة بعد الظهر. الحقيبة بها ميدالية مفاتيح زرقاء داخل الجيب الأمامي.',
-      colorAr: 'أسود',
-      brandAr: 'North Face',
-      locationDetailsAr: 'مقعد خارج معمل 204',
-      reportType: 'LOST',
-      itemTitle: 'Black North Face backpack',
-      description:
-        'Lost near the engineering lab after the afternoon lecture. The backpack has a blue keychain inside the front pocket.',
-      privateIdentificationDetails:
-        'Initials Y.E. written under the flap and a blue keychain in the front pocket.',
-      category: 'Bags',
-      color: 'Black',
-      brand: 'North Face',
-      reporterEmail: DEMO_STUDENT_EMAIL,
-      building: 'Engineering',
-      locationIndex: 2,
-      locationDetails: 'Bench outside Lab 204',
-      occurrenceDaysAgo: 30,
-      status: 'MATCH_CONFIRMED',
-    },
-    {
-      key: 'found-backpack',
-      itemTitleAr: 'حقيبة ظهر North Face سوداء',
-      descriptionAr:
-        'عُثر عليها بالقرب من معمل الهندسة وبداخل الجيب الأمامي ميدالية مفاتيح زرقاء ومذكرات ميكاترونكس.',
-      colorAr: 'أسود',
-      brandAr: 'North Face',
-      locationDetailsAr: 'مكتب استقبال معمل 204',
-      reportType: 'FOUND',
-      itemTitle: 'Black North Face backpack',
-      description:
-        'Found near the engineering lab with a blue keychain inside the front pocket and lecture notes for Mechatronics.',
-      privateIdentificationDetails:
-        'Initials Y.E. written under the flap and a blue keychain in the front pocket.',
-      category: 'Bags',
-      color: 'Black',
-      brand: 'North Face',
-      reporterEmail: DEMO_ACCOUNTS.LOST_FOUND_OFFICER.email,
-      building: 'Engineering',
-      locationIndex: 2,
-      locationDetails: 'Lab 204 reception desk',
-      occurrenceDaysAgo: 29,
-      status: 'CLAIM_UNDER_REVIEW',
-    },
-    {
-      key: 'lost-bottle',
-      itemTitleAr: 'زجاجة ماء زرقاء من الفولاذ المقاوم للصدأ',
-      descriptionAr:
-        'فقدت زجاجة ماء زرقاء من الفولاذ مع غطاء به صدمة في مكان ما بين الكافتيريا والمكتبة.',
-      colorAr: 'أزرق',
-      brandAr: 'Thermos',
-      locationDetailsAr: 'منطقة جلوس الكافتيريا',
-      reportType: 'LOST',
-      itemTitle: 'Blue stainless water bottle',
-      description:
-        'Lost a blue stainless steel water bottle with a dented lid somewhere between the cafeteria and the library.',
-      privateIdentificationDetails: 'Dented lid and a faded engineering faculty sticker.',
-      category: 'Other',
-      color: 'Blue',
-      brand: 'Thermos',
-      reporterEmail: EXTRA_STUDENT_EMAILS[0]!,
-      building: 'Administration',
-      locationIndex: 6,
-      locationDetails: 'Cafeteria seating area',
-      occurrenceDaysAgo: 12,
-      status: 'OPEN',
-    },
-    {
-      key: 'found-bottle',
-      itemTitleAr: 'زجاجة ماء زرقاء من الفولاذ المقاوم للصدأ',
-      descriptionAr:
-        'عُثر على زجاجة ماء زرقاء من الفولاذ مع غطاء به صدمة على طاولة دراسة بالمكتبة.',
-      colorAr: 'أزرق',
-      brandAr: 'Thermos',
-      locationDetailsAr: 'طاولة دراسة بالطابق الثاني بالمكتبة',
-      reportType: 'FOUND',
-      itemTitle: 'Blue stainless water bottle',
-      description:
-        'Found a blue stainless steel bottle with a dented lid on a library study table.',
-      privateIdentificationDetails: 'Dented lid and a faded engineering faculty sticker.',
-      category: 'Other',
-      color: 'Blue',
-      brand: 'Thermos',
-      reporterEmail: DEMO_ACCOUNTS.LOST_FOUND_OFFICER.email,
-      building: 'Administration',
-      locationIndex: 9,
-      locationDetails: 'Library second-floor study table',
-      occurrenceDaysAgo: 9,
-      status: 'OPEN',
-    },
-    {
-      key: 'lost-phone',
-      itemTitleAr: 'آيفون 13 فضي',
-      descriptionAr:
-        'فقدت هاتف iPhone 13 فضياً في جراب شفاف بالقرب من مدخل المجمع الطبي. شاشة القفل تعرض صورة قطة.',
-      colorAr: 'فضي',
-      brandAr: 'Apple',
-      locationDetailsAr: 'درج المدخل الرئيسي',
-      reportType: 'LOST',
-      itemTitle: 'Silver iPhone 13',
-      description:
-        'Lost a silver iPhone 13 in a clear case near the medical complex entrance. The lock screen shows a photo of a cat.',
-      privateIdentificationDetails:
-        'IMEI ending 4812, clear case with a cat wallpaper and a small crack on the corner.',
-      category: 'Phones',
-      color: 'Silver',
-      brand: 'Apple',
-      reporterEmail: EXTRA_STUDENT_EMAILS[1]!,
-      building: 'Medical',
-      locationIndex: 5,
-      locationDetails: 'Main entrance steps',
-      occurrenceDaysAgo: 18,
-      status: 'MATCH_CONFIRMED',
-    },
-    {
-      key: 'found-phone',
-      itemTitleAr: 'آيفون 13 فضي',
-      descriptionAr:
-        'عُثر على هاتف iPhone 13 فضي في جراب شفاف عند مدخل المجمع الطبي. الهاتف مغلق.',
-      colorAr: 'فضي',
-      brandAr: 'Apple',
-      locationDetailsAr: 'مكتب الأمن عند المدخل الرئيسي',
-      reportType: 'FOUND',
-      itemTitle: 'Silver iPhone 13',
-      description:
-        'Found a silver iPhone 13 in a clear case at the medical complex entrance. The phone is switched off.',
-      privateIdentificationDetails:
-        'IMEI ending 4812, clear case with a cat wallpaper and a small crack on the corner.',
-      category: 'Phones',
-      color: 'Silver',
-      brand: 'Apple',
-      reporterEmail: DEMO_ACCOUNTS.LOST_FOUND_OFFICER.email,
-      building: 'Medical',
-      locationIndex: 5,
-      locationDetails: 'Security desk at the main entrance',
-      occurrenceDaysAgo: 17,
-      status: 'CLAIM_UNDER_REVIEW',
-    },
-    {
-      key: 'lost-keys',
-      itemTitleAr: 'مجموعة مفاتيح بميدالية حمراء',
-      descriptionAr:
-        'فقدت مجموعة من ثلاثة مفاتيح بميدالية بلاستيكية حمراء بالقرب من مبنى العلوم الإنسانية.',
-      colorAr: 'فضي',
-      locationDetailsAr: 'البوابة الرئيسية لمبنى العلوم الإنسانية',
-      reportType: 'LOST',
-      itemTitle: 'Bunch of keys with a red tag',
-      description:
-        'Lost a bunch of three keys with a red plastic tag near the humanities building.',
-      privateIdentificationDetails:
-        'Red tag marked M.A. and a small brass key for a bicycle lock.',
-      category: 'Keys',
-      color: 'Silver',
-      reporterEmail: EXTRA_STUDENT_EMAILS[0]!,
-      building: 'Humanities',
-      locationIndex: 4,
-      locationDetails: 'Humanities building main gate',
-      occurrenceDaysAgo: 36,
-      status: 'RETURNED',
-    },
-    {
-      key: 'found-keys',
-      itemTitleAr: 'مجموعة مفاتيح بميدالية حمراء',
-      descriptionAr:
-        'عُثر على مجموعة من ثلاثة مفاتيح بميدالية بلاستيكية حمراء عند بوابة مبنى العلوم الإنسانية.',
-      colorAr: 'فضي',
-      locationDetailsAr: 'مكتب الأمن',
-      reportType: 'FOUND',
-      itemTitle: 'Bunch of keys with a red tag',
-      description:
-        'Found a bunch of three keys with a red plastic tag at the humanities building gate.',
-      privateIdentificationDetails:
-        'Red tag marked M.A. and a small brass key for a bicycle lock.',
-      category: 'Keys',
-      color: 'Silver',
-      reporterEmail: DEMO_ACCOUNTS.LOST_FOUND_OFFICER.email,
-      building: 'Humanities',
-      locationIndex: 4,
-      locationDetails: 'Security office',
-      occurrenceDaysAgo: 35,
-      status: 'RETURNED',
-    },
-    {
-      key: 'lost-umbrella',
-      itemTitleAr: 'مظلة كحلية',
-      descriptionAr:
-        'فقدت مظلة كحلية بمقبض خشبي في بهو المكتبة.',
-      colorAr: 'كحلي',
-      locationDetailsAr: 'بهو المكتبة',
-      reportType: 'LOST',
-      itemTitle: 'Navy blue umbrella',
-      description:
-        'Lost a navy blue umbrella with a wooden handle in the library lobby.',
-      privateIdentificationDetails: 'Wooden handle with a small white scratch and a black strap.',
-      category: 'Other',
-      color: 'Navy blue',
-      reporterEmail: DEMO_STUDENT_EMAIL,
-      building: 'Administration',
-      locationIndex: 4,
-      locationDetails: 'Library lobby',
-      occurrenceDaysAgo: 15,
-      status: 'OPEN',
-    },
-    {
-      key: 'found-umbrella',
-      itemTitleAr: 'مظلة كحلية',
-      descriptionAr:
-        'عُثر على مظلة كحلية بمقبض خشبي بالقرب من مدخل المكتبة.',
-      colorAr: 'كحلي',
-      locationDetailsAr: 'مدخل المكتبة',
-      reportType: 'FOUND',
-      itemTitle: 'Navy blue umbrella',
-      description:
-        'Found a navy blue umbrella with a wooden handle near the library entrance.',
-      privateIdentificationDetails: 'Wooden handle with a small white scratch and a black strap.',
-      category: 'Other',
-      color: 'Navy blue',
-      reporterEmail: DEMO_ACCOUNTS.LOST_FOUND_OFFICER.email,
-      building: 'Administration',
-      locationIndex: 4,
-      locationDetails: 'Library entrance',
-      occurrenceDaysAgo: 14,
-      status: 'OPEN',
-    },
-    {
-      key: 'lost-id',
-      itemTitleAr: 'بطاقة هوية جامعية',
-      descriptionAr:
-        'فقدت بطاقة هوية طالب في حافظة شفافة في مكان ما بمبنى العلوم الإنسانية.',
-      locationDetailsAr: 'ممر قاعات المحاضرات',
-      reportType: 'LOST',
-      itemTitle: 'Student ID card',
-      description:
-        'Lost a student ID card in a transparent holder somewhere in the humanities building.',
-      privateIdentificationDetails:
-        'Student ID 2023-1187 issued to Sara Mahmoud and a small passport photo inside the holder.',
-      category: 'Documents',
-      reporterEmail: EXTRA_STUDENT_EMAILS[0]!,
-      building: 'Humanities',
-      locationIndex: 8,
-      locationDetails: 'Lecture hall corridor',
-      occurrenceDaysAgo: 6,
-      status: 'OPEN',
-    },
-    {
-      key: 'found-id',
-      itemTitleAr: 'بطاقة هوية جامعية',
-      descriptionAr:
-        'عُثر على بطاقة هوية طالب في حافظة شفافة على أرضية ممر العلوم الإنسانية.',
-      locationDetailsAr: 'استقبال كلية العلوم الإنسانية',
-      reportType: 'FOUND',
-      itemTitle: 'Student ID card',
-      description:
-        'Found a student ID card in a transparent holder on the floor of the humanities corridor.',
-      privateIdentificationDetails:
-        'Student ID 2023-1187 issued to Sara Mahmoud and a small passport photo inside the holder.',
-      category: 'Documents',
-      reporterEmail: DEMO_ACCOUNTS.LOST_FOUND_OFFICER.email,
-      building: 'Humanities',
-      locationIndex: 8,
-      locationDetails: 'Humanities reception',
-      occurrenceDaysAgo: 5,
-      status: 'APPROVED_FOR_HANDOVER',
-    },
-    {
-      key: 'lost-hoodie',
-      itemTitleAr: 'سترة جامعية رمادية (Hoodie)',
-      descriptionAr:
-        'تركت سترة جامعية رمادية في قاعة استذكار الهندسة. بها بقعة حبر صغيرة على الكم.',
-      colorAr: 'رمادي',
-      locationDetailsAr: 'قاعة استذكار 2',
-      reportType: 'LOST',
-      itemTitle: 'Grey university hoodie',
-      description:
-        'Left a grey university hoodie in the engineering study room. It has a small ink stain on the sleeve.',
-      privateIdentificationDetails: 'Drawstring missing on the left side and an ink stain on the cuff.',
-      category: 'Clothing',
-      color: 'Grey',
-      reporterEmail: EXTRA_STUDENT_EMAILS[1]!,
-      building: 'Engineering',
-      locationIndex: 6,
-      locationDetails: 'Study room 2',
-      occurrenceDaysAgo: 4,
-      status: 'OPEN',
-    },
-    {
-      key: 'found-hoodie',
-      itemTitleAr: 'سترة جامعية رمادية (Hoodie)',
-      descriptionAr:
-        'عُثر على سترة جامعية رمادية على كرسي في قاعة استذكار الهندسة.',
-      colorAr: 'رمادي',
-      locationDetailsAr: 'قاعة استذكار 2',
-      reportType: 'FOUND',
-      itemTitle: 'Grey university hoodie',
-      description:
-        'Found a grey university hoodie on a chair in the engineering study room.',
-      privateIdentificationDetails: 'Drawstring missing on the left side and an ink stain on the cuff.',
-      category: 'Clothing',
-      color: 'Grey',
-      reporterEmail: DEMO_ACCOUNTS.LOST_FOUND_OFFICER.email,
-      building: 'Engineering',
-      locationIndex: 6,
-      locationDetails: 'Study room 2',
-      occurrenceDaysAgo: 3,
-      status: 'OPEN',
-    },
-    {
-      key: 'lost-textbook',
-      itemTitleAr: 'كتاب هياكل البيانات',
-      descriptionAr:
-        'فقدت كتاب هياكل البيانات في المكتبة. اسم عمر خالد مكتوب داخل الغلاف.',
-      locationDetailsAr: 'قاعة القراءة بالمكتبة',
-      reportType: 'LOST',
-      itemTitle: 'Data structures textbook',
-      description:
-        'Lost a data structures textbook in the library. The name Omar Khaled is written inside the cover.',
-      privateIdentificationDetails: 'Name Omar Khaled inside the cover and highlighted chapter 4.',
-      category: 'Books',
-      reporterEmail: EXTRA_STUDENT_EMAILS[1]!,
-      building: 'Administration',
-      locationIndex: 7,
-      locationDetails: 'Library reading room',
-      occurrenceDaysAgo: 25,
-      status: 'OPEN',
-    },
-    {
-      key: 'found-textbook',
-      itemTitleAr: 'كتاب هياكل البيانات',
-      descriptionAr:
-        'عُثر على كتاب هياكل البيانات متروكاً على مكتب في المكتبة بعد وقت الإغلاق.',
-      locationDetailsAr: 'قاعة القراءة بالمكتبة',
-      reportType: 'FOUND',
-      itemTitle: 'Data structures textbook',
-      description:
-        'Found a data structures textbook left on a library desk after closing time.',
-      privateIdentificationDetails: 'Name Omar Khaled inside the cover and highlighted chapter 4.',
-      category: 'Books',
-      reporterEmail: DEMO_ACCOUNTS.LOST_FOUND_OFFICER.email,
-      building: 'Administration',
-      locationIndex: 7,
-      locationDetails: 'Library reading room',
-      occurrenceDaysAgo: 24,
-      status: 'CLOSED',
-    },
-    {
-      key: 'lost-usb',
-      itemTitleAr: 'ذاكرة فلاش 32 جيجابايت USB',
-      descriptionAr:
-        'فقدت ذاكرة فلاش USB سوداء بغطاء أحمر بالقرب من طابعات معمل الحاسب.',
-      colorAr: 'أسود',
-      locationDetailsAr: 'منطقة طابعات معمل الحاسب',
-      reportType: 'LOST',
-      itemTitle: '32 GB USB drive',
-      description:
-        'Lost a black USB drive with a red cap near the computer lab printers.',
-      privateIdentificationDetails: 'Serial ending 7461 and a red plastic cap.',
-      category: 'Electronics',
-      color: 'Black',
-      reporterEmail: DEMO_STUDENT_EMAIL,
-      building: 'Engineering',
-      locationIndex: 7,
-      locationDetails: 'Computer lab printer area',
-      occurrenceDaysAgo: 50,
-      status: 'CLOSED',
-    },
-    {
-      key: 'found-usb',
-      itemTitleAr: 'ذاكرة فلاش 32 جيجابايت USB',
-      descriptionAr:
-        'عُثر على ذاكرة فلاش USB سوداء بغطاء أحمر بجوار طابعات معمل الحاسب.',
-      colorAr: 'أسود',
-      locationDetailsAr: 'منطقة طابعات معمل الحاسب',
-      reportType: 'FOUND',
-      itemTitle: '32 GB USB drive',
-      description:
-        'Found a black USB drive with a red cap beside the computer lab printers.',
-      privateIdentificationDetails: 'Serial ending 7461 and a red plastic cap.',
-      category: 'Electronics',
-      color: 'Black',
-      reporterEmail: DEMO_ACCOUNTS.LOST_FOUND_OFFICER.email,
-      building: 'Engineering',
-      locationIndex: 7,
-      locationDetails: 'Computer lab printer area',
-      occurrenceDaysAgo: 49,
-      status: 'OPEN',
-    },
-    {
-      key: 'lost-headphones',
-      itemTitleAr: 'سماعات لاسلكية Sony WH-CH720N سوداء',
-      descriptionAr:
-        'فقدت سماعات رأس لاسلكية سوداء من نوع Sony في حافظة رمادية بساحة الورش الهندسية.',
-      colorAr: 'أسود',
-      brandAr: 'Sony',
-      locationDetailsAr: 'منطقة استراحة الورش الهندسية',
-      reportType: 'LOST',
-      itemTitle: 'Black Sony WH-CH720N wireless headphones',
-      description:
-        'Lost black Sony wireless over-ear headphones in a grey zip case near the engineering workshops seating bench.',
-      privateIdentificationDetails:
-        'Small blue sticker inside the case lid and a spare USB-C cable tucked in the mesh pocket.',
-      category: 'Headphones',
-      color: 'Black',
-      brand: 'Sony',
-      reporterEmail: DEMO_STUDENT_EMAIL,
-      building: 'Workshops',
-      locationIndex: 1,
-      locationDetails: 'Engineering workshops break area',
-      occurrenceDaysAgo: 5,
-      status: 'MATCH_CONFIRMED',
-    },
-    {
-      key: 'found-headphones',
-      itemTitleAr: 'سماعات لاسلكية Sony WH-CH720N سوداء',
-      descriptionAr:
-        'تم تسليم سماعات رأس Sony سوداء داخل حافظة رمادية من الورش الهندسية.',
-      colorAr: 'أسود',
-      brandAr: 'Sony',
-      locationDetailsAr: 'نقطة أمن الورش الهندسية',
-      reportType: 'FOUND',
-      itemTitle: 'Black Sony WH-CH720N wireless headphones',
-      description:
-        'Black Sony wireless headphones inside a grey zip case turned in from the engineering workshops.',
-      privateIdentificationDetails:
-        'Small blue sticker inside the case lid and a spare USB-C cable tucked in the mesh pocket.',
-      category: 'Headphones',
-      color: 'Black',
-      brand: 'Sony',
-      reporterEmail: DEMO_ACCOUNTS.LOST_FOUND_OFFICER.email,
-      building: 'Workshops',
-      locationIndex: 1,
-      locationDetails: 'Engineering workshops security desk',
-      occurrenceDaysAgo: 4,
-      status: 'CLAIM_UNDER_REVIEW',
-    },
-    {
-      key: 'lost-wallet',
-      itemTitleAr: 'محفظة جلدية بنية',
-      descriptionAr:
-        'فقدت محفظة جلدية بنية تحتوي على بطاقة مكتبة وكروت مواصلات في الصالة الرياضية المغطاة.',
-      colorAr: 'بني',
-      locationDetailsAr: 'مدرجات الصالة الرياضية',
-      reportType: 'LOST',
-      itemTitle: 'Brown leather wallet',
-      description:
-        'Lost a brown leather bi-fold wallet containing a library pass and transit cards at the indoor sports hall.',
-      privateIdentificationDetails:
-        'Library barcode ending 319 and a folded train ticket in the side slot.',
-      category: 'Wallets',
-      color: 'Brown',
-      reporterEmail: EXTRA_STUDENT_EMAILS[2]!,
-      building: 'Sports',
-      locationIndex: 1,
-      locationDetails: 'Indoor sports hall stands',
-      occurrenceDaysAgo: 5,
-      status: 'RETURNED',
-    },
-    {
-      key: 'found-wallet',
-      itemTitleAr: 'محفظة جلدية بنية',
-      descriptionAr:
-        'عُثر على محفظة جلدية بنية عند مدخل مدرجات الصالة الرياضية المغطاة.',
-      colorAr: 'بني',
-      locationDetailsAr: 'مكتب مشرف الصالة الرياضية',
-      reportType: 'FOUND',
-      itemTitle: 'Brown leather wallet',
-      description:
-        'Found a brown leather bi-fold wallet by the indoor sports hall spectator entrance.',
-      privateIdentificationDetails:
-        'Library barcode ending 319 and a folded train ticket in the side slot.',
-      category: 'Wallets',
-      color: 'Brown',
-      reporterEmail: DEMO_ACCOUNTS.LOST_FOUND_OFFICER.email,
-      building: 'Sports',
-      locationIndex: 1,
-      locationDetails: 'Sports hall supervisor desk',
-      occurrenceDaysAgo: 4,
-      status: 'RETURNED',
-    },
-    {
-      key: 'lost-calculator',
-      itemTitleAr: 'آلة حاسبة علمية Casio fx-991ARX',
-      descriptionAr:
-        'فقدت آلة حاسبة علمية Casio fx-991ARX بغطاء منزلق في مدرج الهندسة 3.',
-      colorAr: 'أسود',
-      brandAr: 'Casio',
-      locationDetailsAr: 'مدرج 3 - كلية الهندسة',
-      reportType: 'LOST',
-      itemTitle: 'Casio fx-991ARX scientific calculator',
-      description:
-        'Lost a Casio fx-991ARX scientific calculator with slide cover in Engineering Lecture Hall 3.',
-      privateIdentificationDetails:
-        'Initials T.N. etched on the back sliding cover and yellow tape mark on the side.',
-      category: 'Electronics',
-      color: 'Black',
-      brand: 'Casio',
-      reporterEmail: EXTRA_STUDENT_EMAILS[3]!,
-      building: 'Engineering',
-      locationIndex: 3,
-      locationDetails: 'Engineering Lecture Hall 3',
-      occurrenceDaysAgo: 3,
-      status: 'OPEN',
-    },
-    {
-      key: 'found-calculator',
-      itemTitleAr: 'آلة حاسبة علمية Casio fx-991ARX',
-      descriptionAr:
-        'عُثر على آلة حاسبة علمية Casio fx-991ARX على المنصة الأمامية بمدرج الهندسة 3.',
-      colorAr: 'أسود',
-      brandAr: 'Casio',
-      locationDetailsAr: 'منصة مدرج الهندسة 3',
-      reportType: 'FOUND',
-      itemTitle: 'Casio fx-991ARX scientific calculator',
-      description:
-        'Found a Casio fx-991ARX scientific calculator left on the podium of Engineering Lecture Hall 3.',
-      privateIdentificationDetails:
-        'Initials T.N. etched on the back sliding cover and yellow tape mark on the side.',
-      category: 'Electronics',
-      color: 'Black',
-      brand: 'Casio',
-      reporterEmail: DEMO_ACCOUNTS.LOST_FOUND_OFFICER.email,
-      building: 'Engineering',
-      locationIndex: 3,
-      locationDetails: 'Engineering Lecture Hall 3 podium',
-      occurrenceDaysAgo: 2,
-      status: 'OPEN',
-    },
-    {
-      key: 'found-charger',
-      itemTitleAr: 'شاحن لابتوب USB-C بقدرة 65 واط Lenovo',
-      descriptionAr:
-        'عُثر على شاحن لابتوب USB-C بقدرة 65 واط في مقابس قاعة القراءة بالمبنى الإداري.',
-      colorAr: 'أسود',
-      brandAr: 'Lenovo',
-      locationDetailsAr: 'منطقة القراءة الهادئة بالمبنى الإداري',
-      reportType: 'FOUND',
-      itemTitle: 'Lenovo 65W USB-C laptop charger',
-      description:
-        'Found a Lenovo 65W USB-C power adapter plugged into a floor socket in the Administration quiet study zone.',
-      privateIdentificationDetails:
-        'Velcro strap with silver fabric tag and serial ending 902B.',
-      category: 'Laptops',
-      color: 'Black',
-      brand: 'Lenovo',
-      reporterEmail: DEMO_ACCOUNTS.LOST_FOUND_OFFICER.email,
-      building: 'Administration',
-      locationIndex: 2,
-      locationDetails: 'Administration quiet study zone',
-      occurrenceDaysAgo: 3,
-      status: 'APPROVED_FOR_HANDOVER',
-    },
-    {
-      key: 'found-glasses',
-      itemTitleAr: 'نظارة طبية بإطار أسود في حافظة صلبة',
-      descriptionAr:
-        'تم العثور على نظارة طبية بإطار أسود داخل حافظة صلبة في صالة انتظار المجمع الطبي وتم تسليمها للأمن.',
-      colorAr: 'أسود',
-      locationDetailsAr: 'استقبال المجمع الطبي',
-      reportType: 'FOUND',
-      itemTitle: 'Black-framed prescription glasses in hard case',
-      description:
-        'Found black-framed prescription glasses inside a hard zip case in the Medical Complex waiting area and handed to security.',
-      privateIdentificationDetails:
-        'Microfiber cloth printed with optical shop logo inside the case.',
-      category: 'Accessories',
-      color: 'Black',
-      reporterEmail: DEMO_STUDENT_EMAIL,
-      building: 'Medical',
-      locationIndex: 2,
-      locationDetails: 'Medical Complex reception',
-      occurrenceDaysAgo: 6,
-      status: 'CLOSED',
-    },
-  ];
-
-  const itemDocs = itemSpecs.map((spec, index) => ({
-    _id: new Types.ObjectId(),
-    reportNumber: `LF-${2001 + index}`,
-    reportType: spec.reportType,
-    itemTitle: spec.itemTitle,
-    itemTitleAr: spec.itemTitleAr,
-    description: spec.description,
-    descriptionAr: spec.descriptionAr,
-    privateIdentificationDetails: spec.privateIdentificationDetails,
-    category: spec.category,
-    color: spec.color,
-    colorAr: spec.colorAr,
-    brand: spec.brand,
-    brandAr: spec.brandAr,
-    locationId: locationId(spec.building, spec.locationIndex),
-    locationDetails: spec.locationDetails,
-    locationDetailsAr: spec.locationDetailsAr,
-    occurrenceDate: daysAgo(spec.occurrenceDaysAgo, 12),
-    images: [],
-    reporterId: userId(spec.reporterEmail),
-    status: spec.status,
-    createdAt: daysAgo(spec.occurrenceDaysAgo, 13),
-    updatedAt: daysAgo(Math.max(1, spec.occurrenceDaysAgo - 1), 13),
-  }));
-
-  const itemByKey = new Map(
-    itemSpecs.map((spec, index) => [spec.key, itemDocs[index]!]),
-  );
-
-  await LostFoundItem.insertMany(itemDocs);
-
-  const matchSpecs = [
-    { lost: 'lost-backpack', found: 'found-backpack', score: 94, level: 'STRONG', status: 'CONFIRMED', createdDaysAgo: 10, updatedDaysAgo: 2 },
-    { lost: 'lost-bottle', found: 'found-bottle', score: 66, level: 'POSSIBLE', status: 'SUGGESTED', createdDaysAgo: 10, updatedDaysAgo: 2 },
-    { lost: 'lost-phone', found: 'found-phone', score: 89, level: 'STRONG', status: 'SUGGESTED', createdDaysAgo: 10, updatedDaysAgo: 2 },
-    { lost: 'lost-keys', found: 'found-keys', score: 96, level: 'STRONG', status: 'CONFIRMED', createdDaysAgo: 10, updatedDaysAgo: 2 },
-    { lost: 'lost-umbrella', found: 'found-umbrella', score: 58, level: 'POSSIBLE', status: 'DISMISSED', createdDaysAgo: 10, updatedDaysAgo: 2 },
-    { lost: 'lost-headphones', found: 'found-headphones', score: 93, level: 'STRONG', status: 'CONFIRMED', createdDaysAgo: 4, updatedDaysAgo: 2 },
-    { lost: 'lost-wallet', found: 'found-wallet', score: 95, level: 'STRONG', status: 'CONFIRMED', createdDaysAgo: 4, updatedDaysAgo: 2 },
-    { lost: 'lost-calculator', found: 'found-calculator', score: 88, level: 'STRONG', status: 'SUGGESTED', createdDaysAgo: 2, updatedDaysAgo: 2 },
-  ] as const;
-
-  const matchDocs = matchSpecs.map((spec) => ({
-    _id: new Types.ObjectId(),
-    lostItemId: itemByKey.get(spec.lost)!._id,
-    foundItemId: itemByKey.get(spec.found)!._id,
-    score: spec.score,
-    level: spec.level,
-    breakdown: {
-      category: 1,
-      location: spec.level === 'STRONG' ? 0.9 : 0.5,
-      date: spec.level === 'STRONG' ? 0.9 : 0.4,
-      color: 1,
-      brand: spec.level === 'STRONG' ? 0.9 : 0.3,
-      keywords: spec.level === 'STRONG' ? 0.9 : 0.5,
-    },
-    status: spec.status,
-    reviewedBy: spec.status === 'SUGGESTED' ? undefined : officerId,
-    reviewedAt: spec.status === 'SUGGESTED' ? undefined : daysAgo(spec.updatedDaysAgo),
-    createdAt: daysAgo(spec.createdDaysAgo),
-    updatedAt: daysAgo(spec.updatedDaysAgo),
-  }));
-
-  await ItemMatch.insertMany(matchDocs);
-
-  const claimSpecs: (ClaimSpec & { createdDaysAgo?: number })[] = [
-    {
-      itemKey: 'found-backpack',
-      claimDescriptionAr:
-        'هذه حقيبتي. تركتها على المقعد خارج معمل 204 وأدركت فقدانها بعد المحاضرة.',
-      verificationNotesAr: 'تمت مطابقة الحروف الأولى وميدالية المفاتيح مع التفاصيل الخاصة في بلاغ العثور.',
-      linkedLostKey: 'lost-backpack',
-      claimantEmail: DEMO_STUDENT_EMAIL,
-      claimDescription:
-        'This is my backpack. I left it on the bench outside Lab 204 and realised it was missing after the lecture.',
-      identifyingDetailsProvided:
-        'My initials are under the flap and there is a blue keychain in the front pocket.',
-      status: 'UNDER_VERIFICATION',
-      verificationNotes: 'Initials and keychain checked against the private details on the found report.',
-      reviewed: true,
-    },
-    {
-      itemKey: 'found-phone',
-      claimDescriptionAr:
-        'فقدت هاتف iPhone فضي بالقرب من المدخل الطبي. به جراب شفاف وصورة قطتي على شاشة القفل.',
-      linkedLostKey: 'lost-phone',
-      claimantEmail: EXTRA_STUDENT_EMAILS[1]!,
-      claimDescription:
-        'I lost my silver iPhone near the medical entrance. It has a clear case and a photo of my cat on the lock screen.',
-      identifyingDetailsProvided:
-        'The IMEI ends in 4812 and there is a small crack on the bottom corner.',
-      status: 'PENDING_REVIEW',
-      reviewed: false,
-    },
-    {
-      itemKey: 'found-id',
-      claimDescriptionAr:
-        'هذه بطاقة هويتي الجامعية. سقطت من ملفي في مكان ما بممر العلوم الإنسانية.',
-      verificationNotesAr: 'تمت مطابقة الصورة ورقم الطالب الجامعي.',
-      claimantEmail: EXTRA_STUDENT_EMAILS[0]!,
-      claimDescription:
-        'This is my student ID card. It slipped out of my folder somewhere in the humanities corridor.',
-      identifyingDetailsProvided:
-        'The card is issued to Sara Mahmoud and the holder contains my passport photo.',
-      status: 'APPROVED',
-      verificationNotes: 'Photo and student number matched.',
-      reviewed: true,
-    },
-    {
-      itemKey: 'found-keys',
-      claimDescriptionAr:
-        'هذه مفاتيحي. فقدتها عند بوابة العلوم الإنسانية والميدالية الحمراء عليها الحروف الأولى من اسمي.',
-      verificationNotesAr: 'تطابقت المفاتيح مع الوصف واستلمها المالك.',
-      linkedLostKey: 'lost-keys',
-      claimantEmail: EXTRA_STUDENT_EMAILS[0]!,
-      claimDescription:
-        'These are my keys. I lost them at the humanities gate and the red tag has my initials on it.',
-      identifyingDetailsProvided: 'Red tag marked M.A. and a brass bicycle key.',
-      status: 'COMPLETED',
-      verificationNotes: 'Keys matched the description and the owner collected them.',
-      reviewed: true,
-      handover: {
-        receivedByName: 'Sara Mahmoud',
-        receivedByNameAr: 'سارة محمود',
-        notes: 'Student ID checked and signed at the security office.',
-        notesAr: 'تم التحقق من البطاقة الجامعية والتوقيع في مكتب الأمن.',
-        handedOverAt: daysAgo(2, 15),
-      },
-    },
-    {
-      itemKey: 'found-umbrella',
-      claimDescriptionAr:
-        'أعتقد أن هذه المظلة ملكي. فقدت مظلة كحلية في مكان ما حول المكتبة الأسبوع الماضي.',
-      rejectionReasonAr:
-        'لم تتطابق التفاصيل التعريفية المقدمة مع التفاصيل الخاصة في بلاغ العثور.',
-      linkedLostKey: 'lost-umbrella',
-      claimantEmail: EXTRA_STUDENT_EMAILS[1]!,
-      claimDescription:
-        'I think this umbrella is mine. I lost a navy blue one somewhere around the library last week.',
-      identifyingDetailsProvided: 'It is navy blue with a wooden handle.',
-      status: 'REJECTED',
-      rejectionReason:
-        'The identifying details did not match the private details on the found report.',
-      reviewed: true,
-    },
-    {
-      itemKey: 'found-headphones',
-      claimDescriptionAr:
-        'هذه سماعاتي اللاسلكية Sony تركتها في استراحة الورش الهندسية وتحتوي الحافظة على ملصق أزرق صغير.',
-      verificationNotesAr: 'تمت مراجعة صورة الملصق وكابل USB-C الاحتياطي داخل الحافظة.',
-      linkedLostKey: 'lost-headphones',
-      claimantEmail: DEMO_STUDENT_EMAIL,
-      claimDescription:
-        'These are my Sony wireless headphones left in the workshops break area with a blue sticker inside the case.',
-      identifyingDetailsProvided:
-        'Small blue sticker under the lid and a spare USB-C cable inside the mesh pocket.',
-      status: 'UNDER_VERIFICATION',
-      verificationNotes: 'Blue sticker and spare cable confirmed; final pickup slot scheduled.',
-      reviewed: true,
-      createdDaysAgo: 3,
-    },
-    {
-      itemKey: 'found-wallet',
-      claimDescriptionAr:
-        'فقدت محفظتي البنية في مدرجات الصالة الرياضية وتحتوي على بطاقة المكتبة وتذكرة قطار مطوية.',
-      verificationNotesAr: 'تطابق رقم باركود المكتبة 319 وتم تسليم المحفظة باليد.',
-      linkedLostKey: 'lost-wallet',
-      claimantEmail: EXTRA_STUDENT_EMAILS[2]!,
-      claimDescription:
-        'Lost my brown leather wallet in the sports hall stands containing my library card and train ticket.',
-      identifyingDetailsProvided:
-        'Library barcode ends in 319 and there is a folded ticket in the side pocket.',
-      status: 'COMPLETED',
-      verificationNotes: 'Library card barcode verified and wallet handed over to owner.',
-      reviewed: true,
-      createdDaysAgo: 3,
-      handover: {
-        receivedByName: 'Mariam Hassan',
-        receivedByNameAr: 'مريم حسن',
-        notes: 'National ID and library barcode matched at Lost & Found office.',
-        notesAr: 'تم مطابقة الهوية وباركود المكتبة بمكتب المفقودات.',
-        handedOverAt: daysAgo(2, 14),
-      },
-    },
-    {
-      itemKey: 'found-charger',
-      claimDescriptionAr:
-        'شاحن Lenovo 65W الخاص بي نسيته في قاعة القراءة الهادئة وله حزام فيلكرو يحمل بطاقة فضية.',
-      verificationNotesAr: 'تطابق الرقم التسلسلي 902B والحزام الفضي، وجاهز للاستلام.',
-      claimantEmail: DEMO_STUDENT_EMAIL,
-      claimDescription:
-        'That Lenovo 65W charger is mine — left in the quiet study zone with a silver-tagged velcro strap.',
-      identifyingDetailsProvided:
-        'Velcro strap with silver fabric tag and adapter serial ending 902B.',
-      status: 'APPROVED',
-      verificationNotes: 'Serial ending 902B verified; approved for desk handover.',
-      reviewed: true,
-      createdDaysAgo: 2,
-    },
-    {
-      itemKey: 'found-hoodie',
-      claimDescriptionAr:
-        'سترتي الرمادية نسيتها في قاعة استذكار 2 وبها بقعة حبر صغيرة على الكم ورباط أيسر مفقود.',
-      linkedLostKey: 'lost-hoodie',
-      claimantEmail: EXTRA_STUDENT_EMAILS[1]!,
-      claimDescription:
-        'My grey hoodie left in Study Room 2 — missing the left drawstring with a small cuff ink stain.',
-      identifyingDetailsProvided:
-        'Missing left drawstring and blue pen mark near the cuff seam.',
-      status: 'PENDING_REVIEW',
-      reviewed: false,
-      createdDaysAgo: 2,
-    },
-  ];
-
-  const claimDocs = claimSpecs.map((spec, index) => ({
-    _id: new Types.ObjectId(),
-    claimNumber: `CLM-${2001 + index}`,
-    itemId: itemByKey.get(spec.itemKey)!._id,
-    linkedLostItemId: spec.linkedLostKey
-      ? itemByKey.get(spec.linkedLostKey)!._id
-      : undefined,
-    claimantId: userId(spec.claimantEmail),
-    claimDescription: spec.claimDescription,
-    claimDescriptionAr: spec.claimDescriptionAr,
-    identifyingDetailsProvided: spec.identifyingDetailsProvided,
-    supportingEvidence: [],
-    status: spec.status,
-    verificationNotes: spec.verificationNotes,
-    verificationNotesAr: spec.verificationNotesAr,
-    rejectionReason: spec.rejectionReason,
-    rejectionReasonAr: spec.rejectionReasonAr,
-    reviewedBy: spec.reviewed ? officerId : undefined,
-    reviewedAt: spec.reviewed ? daysAgo(spec.createdDaysAgo ? Math.max(1, spec.createdDaysAgo - 1) : 3) : undefined,
-    handover: spec.handover
-      ? {
-          receivedByName: spec.handover.receivedByName,
-          receivedByNameAr: spec.handover.receivedByNameAr,
-          handedOverBy: officerId,
-          notes: spec.handover.notes,
-          notesAr: spec.handover.notesAr,
-          handedOverAt: spec.handover.handedOverAt,
-        }
-      : undefined,
-    createdAt: daysAgo(spec.createdDaysAgo ?? 5, 10 + (index % 8)),
-    updatedAt: daysAgo(2, 12),
-  }));
-
-  await ClaimRequest.insertMany(claimDocs);
-
-  // ---------------------------------------------------------------------------
   // Notifications and activity logs
   // ---------------------------------------------------------------------------
   const recentCompletedWo = workOrderDocs.find((wo) =>
@@ -2871,20 +1984,6 @@ export async function seedDemoData(passwordHash: string): Promise<DemoDataCounts
       linkUrl: '/maintenance/requests',
       isRead: true,
       createdAt: hoursAgo(90),
-    },
-    {
-      userId: demoStudentId,
-      type: 'CLAIM_APPROVED',
-      title: 'Claim approved',
-      message: 'Your claim CLM-2008 was approved. Contact the Lost & Found Office to arrange the handover.',
-      titleKey: 'claimApproved',
-      messageKey: 'claimApprovedMsg',
-      params: { code: 'CLM-2008' },
-      relatedEntityType: 'ClaimRequest',
-      relatedEntityId: claimDocs[7]!._id,
-      linkUrl: '/lost-found/claims',
-      isRead: false,
-      createdAt: hoursAgo(18),
     },
     {
       userId: demoStudentId,
@@ -2947,48 +2046,6 @@ export async function seedDemoData(passwordHash: string): Promise<DemoDataCounts
       createdAt: hoursAgo(12),
     },
     {
-      userId: officerId,
-      type: 'CLAIM_PENDING',
-      title: 'New claim submitted',
-      message: 'Claim CLM-2002 was submitted for found item LF-2006.',
-      titleKey: 'claimSubmitted',
-      messageKey: 'claimSubmittedMsg',
-      params: { code: 'CLM-2002', itemCode: 'LF-2006' },
-      relatedEntityType: 'ClaimRequest',
-      relatedEntityId: claimDocs[1]!._id,
-      linkUrl: '/lost-found/claims',
-      isRead: false,
-      createdAt: hoursAgo(9),
-    },
-    {
-      userId: officerId,
-      type: 'CLAIM_PENDING',
-      title: 'New claim submitted',
-      message: `Claim CLM-2009 was submitted for found item ${itemByKey.get('found-hoodie')!.reportNumber}.`,
-      titleKey: 'claimSubmitted',
-      messageKey: 'claimSubmittedMsg',
-      params: { code: 'CLM-2009', itemCode: itemByKey.get('found-hoodie')!.reportNumber },
-      relatedEntityType: 'ClaimRequest',
-      relatedEntityId: claimDocs[8]!._id,
-      linkUrl: '/lost-found/claims',
-      isRead: false,
-      createdAt: hoursAgo(6),
-    },
-    {
-      userId: officerId,
-      type: 'MATCH_SUGGESTED',
-      title: 'Possible match confirmed',
-      message: 'A found item matching your lost report LF-2005 was confirmed. Submit a claim to verify ownership.',
-      titleKey: 'matchConfirmed',
-      messageKey: 'matchConfirmedMsg',
-      params: { code: 'LF-2005' },
-      relatedEntityType: 'ItemMatch',
-      relatedEntityId: matchDocs[2]!._id,
-      linkUrl: '/lost-found/matches',
-      isRead: true,
-      createdAt: hoursAgo(32),
-    },
-    {
       userId: technicianIds[0]!,
       type: 'WORK_ORDER_ASSIGNED',
       title: 'Work order assigned',
@@ -3029,20 +2086,6 @@ export async function seedDemoData(passwordHash: string): Promise<DemoDataCounts
       linkUrl: '/maintenance/work-orders',
       isRead: false,
       createdAt: hoursAgo(8),
-    },
-    {
-      userId: adminId,
-      type: 'CLAIM_PENDING',
-      title: 'New claim submitted',
-      message: `Claim CLM-2009 was submitted for found item ${itemByKey.get('found-hoodie')!.reportNumber}.`,
-      titleKey: 'claimSubmitted',
-      messageKey: 'claimSubmittedMsg',
-      params: { code: 'CLM-2009', itemCode: itemByKey.get('found-hoodie')!.reportNumber },
-      relatedEntityType: 'ClaimRequest',
-      relatedEntityId: claimDocs[8]!._id,
-      linkUrl: '/lost-found/claims',
-      isRead: true,
-      createdAt: hoursAgo(28),
     },
   ];
 
@@ -3146,42 +2189,6 @@ export async function seedDemoData(passwordHash: string): Promise<DemoDataCounts
       createdAt: daysAgo(8),
     },
     {
-      actorId: officerId,
-      action: 'MATCH_CONFIRMED',
-      entityType: 'ItemMatch',
-      entityId: matchDocs[0]!._id,
-      description: 'Confirmed match between LF-2001 and LF-2002',
-      descriptionKey: 'matchConfirmed',
-      params: { lostCode: 'LF-2001', foundCode: 'LF-2002' },
-      metadata: { score: 94, level: 'STRONG' },
-      createdAt: daysAgo(7),
-    },
-    {
-      actorId: officerId,
-      action: 'CLAIM_APPROVED',
-      entityType: 'ClaimRequest',
-      entityId: claimDocs[2]!._id,
-      description: 'Approved claim CLM-2003 for LF-2012',
-      descriptionKey: 'claimApproved',
-      params: { code: 'CLM-2003', itemCode: 'LF-2012' },
-      metadata: { status: 'APPROVED' },
-      createdAt: daysAgo(3),
-    },
-    {
-      actorId: officerId,
-      action: 'HANDOVER_COMPLETED',
-      entityType: 'ClaimRequest',
-      entityId: claimDocs[3]!._id,
-      description: 'Recorded handover for claim CLM-2004 to Sara Mahmoud',
-      descriptionKey: 'handoverCompleted',
-      params: {
-        code: 'CLM-2004',
-        name: { en: 'Sara Mahmoud', ar: 'سارة محمود' },
-      },
-      metadata: { receivedByName: 'Sara Mahmoud' },
-      createdAt: daysAgo(2),
-    },
-    {
       actorId: adminId,
       action: 'LOCATION_UPDATED',
       entityType: 'Location',
@@ -3266,20 +2273,6 @@ export async function seedDemoData(passwordHash: string): Promise<DemoDataCounts
       metadata: { rating: 5 },
       createdAt: hoursAgo(6),
     },
-    {
-      actorId: demoStudentId,
-      action: 'CLAIM_SUBMITTED',
-      entityType: 'ClaimRequest',
-      entityId: claimDocs[5]!._id,
-      description: `Submitted claim CLM-2006 for ${itemByKey.get('found-headphones')!.reportNumber}`,
-      descriptionKey: 'claimSubmitted',
-      params: {
-        code: 'CLM-2006',
-        itemCode: itemByKey.get('found-headphones')!.reportNumber,
-      },
-      metadata: { claimNumber: 'CLM-2006' },
-      createdAt: hoursAgo(4),
-    },
   ];
 
   await ActivityLog.insertMany(activityLogDocs);
@@ -3362,18 +2355,18 @@ export async function seedDemoData(passwordHash: string): Promise<DemoDataCounts
       insights: {
         observations: [
           'يتصدر مجمع الكليات الهندسية كثافة البلاغات المشتركة، يليه مبنى الإدارة والمكتبة المركزية والورش.',
-          'تتركز الفجوة التشغيلية الحالية في تأخر مهام الشبكات والسباكة وتنسيق تسليم المفقودات المعتمدة.',
+          'تتركز الفجوة التشغيلية الحالية في تأخر مهام الشبكات والسباكة وتراكم أوامر العمل المتأخرة.',
         ],
         repeatedPatterns: [
-          'تتجمع المفقودات المفتوحة حول الإلكترونيات والسماعات والهواتف في الهندسة والورش والمجمع الطبي.',
+          'تتجمع بلاغات الأجهزة والشبكات حول معامل الهندسة والورش والمجمع الطبي.',
           'تم إغلاق 4 بلاغات صيانة بتقييمات مرتفعة مقابل 7 أوامر عمل نشطة حالياً.',
         ],
         operationalRisks: [
           'تجاوز WO-2005 وWO-2006 موعدهما، كما أن خطة فحص فلاتر التكييف الأسبوعية مستحقة للتوليد.',
-          'تنتظر تطابقات LF-2023 وLF-2024 وطلبات الاستلام CLM-2006 إلى CLM-2009 الحسم والتسليم.',
+          'تنتظر أوامر العمل المتأخرة إعادة التوزيع والمتابعة قبل موسم الامتحانات.',
         ],
         preventiveRecommendations: [
-          'أ. أحمد الدسوقي: حسم التطابقات المقترحة واستكمال تسليم طلبات الاستلام المعتمدة خلال 48 ساعة.',
+          'فريق الصيانة: حسم أوامر العمل المتأخرة واستكمال الإصلاحات المعلقة خلال 48 ساعة.',
           'م. محمود المتولي: توليد خطة التكييف المستحقة وإعادة توزيع مهام الشبكات قبل الامتحانات.',
         ],
       },
@@ -3385,18 +2378,18 @@ export async function seedDemoData(passwordHash: string): Promise<DemoDataCounts
       insights: {
         observations: [
           'Engineering Complex A & B leads combined campus load, followed by Administration & Library and Workshops.',
-          '7 recent work orders and 4 rated closures kept SLA steady, while bottlenecks sit in overdue repairs and pending handovers.',
+          '7 recent work orders and 4 rated closures kept SLA steady, while bottlenecks sit in overdue repairs and preventive scheduling.',
         ],
         repeatedPatterns: [
-          'Open lost items cluster around electronics, headphones and phones across Engineering, Workshops and Medical complexes.',
+          'Open hardware and network requests cluster around laboratories across Engineering, Workshops and Medical complexes.',
           'Critical workload concentrates in Network and HVAC during peak lab hours.',
         ],
         operationalRisks: [
           'Work orders WO-2005 and WO-2006 are overdue and the weekly library HVAC plan awaits generation.',
-          'Suggested matches including LF-2023 and LF-2024 plus claims CLM-2006 through CLM-2009 risk stalling.',
+          'Overdue network and plumbing work orders risk stalling laboratory sessions if they slip further.',
         ],
         preventiveRecommendations: [
-          'Ahmed El-Desouky: Resolve open item matches and complete handovers for CLM-2003 and CLM-2008 within 48 hours.',
+          'Maintenance Team: Resolve the overdue work orders and complete pending repairs within 48 hours.',
           'Eng. Mahmoud El-Metwally: Generate the due HVAC preventive order and rebalance network tasks.',
         ],
       },
@@ -3408,10 +2401,6 @@ export async function seedDemoData(passwordHash: string): Promise<DemoDataCounts
     workOrders: workOrderDocs.length + 2,
     feedback: feedbackDocs.length,
     preventivePlans: planDocs.length,
-    lostItems: itemDocs.filter((item) => item.reportType === 'LOST').length,
-    foundItems: itemDocs.filter((item) => item.reportType === 'FOUND').length,
-    matches: matchDocs.length,
-    claims: claimDocs.length,
     notifications: notificationDocs.length,
     activityLogs: activityLogDocs.length,
     insights: 1,

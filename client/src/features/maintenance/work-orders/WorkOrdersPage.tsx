@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { CategoryChip } from '@/components/shared/CategoryChip';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable';
@@ -120,9 +121,7 @@ export function WorkOrdersPage() {
           <p className="truncate text-xs font-medium text-foreground max-w-[240px]">
             {tr(wo, 'title')}
           </p>
-          <span className="text-xs text-muted-foreground">
-            {enumLabel('maintenanceCategory', wo.category)}
-          </span>
+          <CategoryChip category={wo.category} className="mt-1" />
         </div>
       ),
     },

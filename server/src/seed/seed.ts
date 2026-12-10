@@ -14,15 +14,24 @@ import { MaintenanceRequest } from '../modules/maintenance/requests/maintenanceR
 import { WorkOrder } from '../modules/maintenance/work-orders/workOrder.model';
 import { PreventivePlan } from '../modules/preventive/preventivePlan.model';
 import { ServiceFeedback } from '../modules/maintenance/feedback/serviceFeedback.model';
-import { LostFoundItem } from '../modules/lost-found/items/lostFoundItem.model';
-import { ItemMatch } from '../modules/lost-found/matches/itemMatch.model';
-import { ClaimRequest } from '../modules/lost-found/claims/claimRequest.model';
 import { AiInsightCache } from '../modules/ai/aiInsightCache.model';
+import { ChecklistArea } from '../modules/checklist/area.model';
+import { ChecklistDevice } from '../modules/checklist/device.model';
+import { ChecklistExcusedSlot } from '../modules/checklist/excused-slot.model';
+import { FaultReport } from '../modules/checklist/fault.model';
+import { ChecklistSubmission } from '../modules/checklist/submission.model';
+import { ChecklistCorrectionRequest } from '../modules/checklist/correction.model';
+import { ChecklistOverdueAcknowledgement } from '../modules/checklist/overdue-ack.model';
+import { HandoverRecord } from '../modules/checklist/handover.model';
 import { Counter } from '../shared/models/Counter.model';
 import { COUNTER_PREFIXES } from '../shared/services/counter.service';
 import { Notification } from '../shared/models/Notification.model';
 import { ActivityLog } from '../shared/models/ActivityLog.model';
 import { seedDemoData, type DemoDataCounts } from './demoData';
+import {
+  seedChecklistDemoData,
+  type ChecklistDemoCounts,
+} from './checklistDemoData';
 
 export const SEED_PASSWORD = 'CampusCare#2026';
 
@@ -46,6 +55,7 @@ interface SeedReport {
   locations: number;
   buildings: number;
   demo?: DemoDataCounts;
+  checklist?: ChecklistDemoCounts;
 }
 
 interface SeedOptions {
@@ -70,13 +80,24 @@ const ALL_MODELS: IndexableModel[] = [
   WorkOrder,
   PreventivePlan,
   ServiceFeedback,
-  LostFoundItem,
-  ItemMatch,
-  ClaimRequest,
   Notification,
   ActivityLog,
   AiInsightCache,
+  // Checklist models landed so far (spec 003): indexes — including the
+  // unique duplicate-slot index — recreate after the seed drop.
+  ChecklistArea,
+  ChecklistDevice,
+  ChecklistSubmission,
+  ChecklistExcusedSlot,
+  FaultReport,
+  ChecklistCorrectionRequest,
+  ChecklistOverdueAcknowledgement,
+  HandoverRecord,
 ];
+
+// One demo account per role (five since spec 003 added ENGINEER); the
+// second demo engineer joins only with the full demo dataset (T060).
+const SEEDED_ROLES = ROLES;
 
 const TECHNICIANS: SeedUser[] = [
   {
@@ -280,7 +301,7 @@ const FLOOR_LABELS_AR = [
 ] as const;
 
 function buildSeedUsers(): SeedUser[] {
-  const demoUsers: SeedUser[] = ROLES.map((role) => {
+  const demoUsers: SeedUser[] = SEEDED_ROLES.map((role) => {
     const account = DEMO_ACCOUNTS[role];
     return {
       name: account.name,
@@ -336,9 +357,9 @@ function buildLocations(): Array<{
 
 /**
  * Wipes the configured database and recreates the demo foundation: one account
- * per role, five technicians, four buildings with rooms, and (unless running
- * under NODE_ENV=test without an explicit override) the full Day 6 workflow,
- * preventive, Lost & Found, notification, log and insight dataset.
+ * per maintenance role, five technicians, four buildings with rooms, and
+ * (unless running under NODE_ENV=test without an explicit override) the full
+ * Day 6 workflow, preventive, notification, log and insight dataset.
  */
 export async function seedDatabase(options: SeedOptions = {}): Promise<SeedReport> {
   if (process.env.NODE_ENV === 'production') {
@@ -359,7 +380,7 @@ export async function seedDatabase(options: SeedOptions = {}): Promise<SeedRepor
     }
 
     // Counter has no secondary indexes, so initialise it explicitly to keep all
-    // 13 collections present immediately after seeding.
+    // 10 collections present immediately after seeding.
     await Counter.insertMany(COUNTER_PREFIXES.map((_id) => ({ _id, seq: 0 })));
 
     const passwordHash = await hashPassword(SEED_PASSWORD);
@@ -381,6 +402,12 @@ export async function seedDatabase(options: SeedOptions = {}): Promise<SeedRepor
 
     const includeDemoData = options.fullDemoData ?? process.env.NODE_ENV !== 'test';
     const demo = includeDemoData ? await seedDemoData(passwordHash) : undefined;
+    // Spec 003 T060: checklist demo data rides the same full-demo flag so
+    // the minimal test foundation (one demo engineer, no areas/devices or
+    // sample checks) is unchanged for suites that assume it.
+    const checklist = includeDemoData
+      ? await seedChecklistDemoData(passwordHash)
+      : undefined;
     const accountCount = await User.countDocuments({});
     const technicianCount = await User.countDocuments({ role: 'TECHNICIAN' });
     const locationCount = await Location.countDocuments({});
@@ -392,6 +419,7 @@ export async function seedDatabase(options: SeedOptions = {}): Promise<SeedRepor
       locations: locationCount,
       buildings: buildingNames.length,
       demo,
+      checklist,
     };
 
     if (!options.silent) {
@@ -405,16 +433,22 @@ export async function seedDatabase(options: SeedOptions = {}): Promise<SeedRepor
         console.log(`Requests:    ${report.demo.requests}`);
         console.log(`Work orders: ${report.demo.workOrders}`);
         console.log(`Plans:       ${report.demo.preventivePlans}`);
-        console.log(
-          `Lost/found:  ${report.demo.lostItems} lost, ${report.demo.foundItems} found`,
-        );
-        console.log(`Claims:      ${report.demo.claims}`);
-        console.log(`Matches:     ${report.demo.matches}`);
         console.log(`Logs:        ${report.demo.activityLogs}`);
+      }
+      if (report.checklist) {
+        console.log(
+          `Checklist:   ${report.checklist.submissions} seeded checks ` +
+            `(${report.checklist.todaySubmissions} today), ` +
+            `${report.checklist.faults} faults (${report.checklist.openFaults} open), ` +
+            `${report.checklist.handovers} handovers ` +
+            `(${report.checklist.pendingHandovers} pending), ` +
+            `${report.checklist.engineers} demo engineers, ` +
+            `module start ${report.checklist.moduleStartDate}`,
+        );
       }
       console.log(`\nDemo password: ${SEED_PASSWORD}\n`);
       console.log('Demo accounts:');
-      for (const role of ROLES) {
+      for (const role of SEEDED_ROLES) {
         const account = DEMO_ACCOUNTS[role];
         console.log(`  ${role.padEnd(20)} ${account.email.padEnd(28)} ${account.name} (${account.nameAr})`);
       }

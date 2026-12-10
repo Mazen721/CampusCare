@@ -1,21 +1,15 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   BadgeCheck,
-  Building2,
+  BellRing,
   CalendarDays,
   ClipboardCheck,
   ClipboardList,
   Eye,
   FileSearch,
-  GitCompareArrows,
-  Handshake,
-  KeyRound,
   MapPinned,
-  PackageSearch,
   ScrollText,
-  ShieldCheck,
   UserCog,
-  Users,
   Wrench,
 } from 'lucide-react';
 import type { Role } from '@/types/auth';
@@ -85,6 +79,32 @@ export const ROLE_OVERVIEWS: Record<Role, RoleOverview> = {
       },
     ],
   },
+  ENGINEER: {
+    summaryKey: 'dashboard.roles.ENGINEER.summary',
+    scopeKey: 'dashboard.roles.ENGINEER.scope',
+    capabilities: [
+      {
+        labelKey: 'dashboard.roles.ENGINEER.cap1Label',
+        descriptionKey: 'dashboard.roles.ENGINEER.cap1Desc',
+        icon: ClipboardCheck,
+      },
+      {
+        labelKey: 'dashboard.roles.ENGINEER.cap2Label',
+        descriptionKey: 'dashboard.roles.ENGINEER.cap2Desc',
+        icon: BellRing,
+      },
+      {
+        labelKey: 'dashboard.roles.ENGINEER.cap3Label',
+        descriptionKey: 'dashboard.roles.ENGINEER.cap3Desc',
+        icon: Eye,
+      },
+      {
+        labelKey: 'dashboard.roles.ENGINEER.cap4Label',
+        descriptionKey: 'dashboard.roles.ENGINEER.cap4Desc',
+        icon: BadgeCheck,
+      },
+    ],
+  },
   TECHNICIAN: {
     summaryKey: 'dashboard.roles.TECHNICIAN.summary',
     scopeKey: 'dashboard.roles.TECHNICIAN.scope',
@@ -111,32 +131,6 @@ export const ROLE_OVERVIEWS: Record<Role, RoleOverview> = {
       },
     ],
   },
-  LOST_FOUND_OFFICER: {
-    summaryKey: 'dashboard.roles.LOST_FOUND_OFFICER.summary',
-    scopeKey: 'dashboard.roles.LOST_FOUND_OFFICER.scope',
-    capabilities: [
-      {
-        labelKey: 'dashboard.roles.LOST_FOUND_OFFICER.cap1Label',
-        descriptionKey: 'dashboard.roles.LOST_FOUND_OFFICER.cap1Desc',
-        icon: PackageSearch,
-      },
-      {
-        labelKey: 'dashboard.roles.LOST_FOUND_OFFICER.cap2Label',
-        descriptionKey: 'dashboard.roles.LOST_FOUND_OFFICER.cap2Desc',
-        icon: GitCompareArrows,
-      },
-      {
-        labelKey: 'dashboard.roles.LOST_FOUND_OFFICER.cap3Label',
-        descriptionKey: 'dashboard.roles.LOST_FOUND_OFFICER.cap3Desc',
-        icon: ShieldCheck,
-      },
-      {
-        labelKey: 'dashboard.roles.LOST_FOUND_OFFICER.cap4Label',
-        descriptionKey: 'dashboard.roles.LOST_FOUND_OFFICER.cap4Desc',
-        icon: Handshake,
-      },
-    ],
-  },
   STUDENT_EMPLOYEE: {
     summaryKey: 'dashboard.roles.STUDENT_EMPLOYEE.summary',
     scopeKey: 'dashboard.roles.STUDENT_EMPLOYEE.scope',
@@ -154,7 +148,7 @@ export const ROLE_OVERVIEWS: Record<Role, RoleOverview> = {
       {
         labelKey: 'dashboard.roles.STUDENT_EMPLOYEE.cap3Label',
         descriptionKey: 'dashboard.roles.STUDENT_EMPLOYEE.cap3Desc',
-        icon: PackageSearch,
+        icon: BellRing,
       },
       {
         labelKey: 'dashboard.roles.STUDENT_EMPLOYEE.cap4Label',
@@ -164,10 +158,3 @@ export const ROLE_OVERVIEWS: Record<Role, RoleOverview> = {
     ],
   },
 };
-
-export const ACCOUNT_ICONS = {
-  building: Building2,
-  calendar: CalendarDays,
-  key: KeyRound,
-  users: Users,
-} as const;

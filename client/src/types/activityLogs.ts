@@ -7,21 +7,17 @@ export const ACTIVITY_ENTITY_TYPES = [
   'WorkOrder',
   'PreventivePlan',
   'ServiceFeedback',
-  'LostFoundItem',
-  'ItemMatch',
-  'ClaimRequest',
 ] as const;
-
-export type ActivityEntityType = (typeof ACTIVITY_ENTITY_TYPES)[number];
 
 export interface ActivityLogRecord {
   id: string;
   actor: {
-    id: string;
+    id: string | null;
     name: string;
     nameAr?: string;
-    email?: string;
-    role?: Role;
+    email?: string | null;
+    role?: Role | string;
+    historical?: boolean;
   } | null;
   action: string;
   entityType: string;

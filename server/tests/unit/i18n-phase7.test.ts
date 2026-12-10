@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Types } from 'mongoose';
 
 // Set dummy env variables before importing modules that rely on env.ts
@@ -42,6 +42,12 @@ describe('Phase 7: AI in the current language', () => {
     generateMaintenanceInsights = maintenanceInsightsMod.generateMaintenanceInsights;
     summarizeWorkOrder = workOrderSummaryMod.summarizeWorkOrder;
     getWorkOrder = workOrderServiceMod.getWorkOrder;
+  });
+
+  // Restore in afterEach (not at each test's end) so a failed assertion
+  // cannot leak spies into the next test.
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   beforeEach(() => {
@@ -92,7 +98,19 @@ describe('Phase 7: AI in the current language', () => {
       preventiveRecommendations: ['Rec 1'],
     };
 
-    it('appends Arabic instruction when lang is ar', async () => {
+    it.each([
+      {
+        name: 'appends Arabic instruction when lang is ar',
+        lang: 'ar' as const,
+        expected:
+          'Write every string value in Modern Standard Arabic. Keep JSON keys in English.',
+      },
+      {
+        name: 'appends English instruction when lang is en',
+        lang: 'en' as const,
+        expected: 'Write in English.',
+      },
+    ])('$name', async ({ lang, expected }) => {
       let capturedInstruction = '';
       const generator = async (_prompt: string, instruction: string) => {
         capturedInstruction = instruction;
@@ -104,36 +122,11 @@ describe('Phase 7: AI in the current language', () => {
       } as any);
       vi.spyOn(AiInsightCache, 'findOneAndUpdate').mockResolvedValue({} as any);
 
-      await requestContext.run({ lang: 'ar' }, async () => {
+      await requestContext.run({ lang }, async () => {
         await generateMaintenanceInsights(manager, { period: '7d', regenerate: true }, generator);
       });
 
-      expect(capturedInstruction).toContain(
-        'Write every string value in Modern Standard Arabic. Keep JSON keys in English.',
-      );
-
-      vi.restoreAllMocks();
-    });
-
-    it('appends English instruction when lang is en', async () => {
-      let capturedInstruction = '';
-      const generator = async (_prompt: string, instruction: string) => {
-        capturedInstruction = instruction;
-        return { available: true as const, text: JSON.stringify(validInsights) };
-      };
-
-      vi.spyOn(AiInsightCache, 'findOne').mockReturnValue({
-        lean: () => Promise.resolve(null),
-      } as any);
-      vi.spyOn(AiInsightCache, 'findOneAndUpdate').mockResolvedValue({} as any);
-
-      await requestContext.run({ lang: 'en' }, async () => {
-        await generateMaintenanceInsights(manager, { period: '7d', regenerate: true }, generator);
-      });
-
-      expect(capturedInstruction).toContain('Write in English.');
-
-      vi.restoreAllMocks();
+      expect(capturedInstruction).toContain(expected);
     });
 
     it('queries and saves cache scoped by period AND lang', async () => {
@@ -154,14 +147,16 @@ describe('Phase 7: AI in the current language', () => {
       });
 
       expect(findOneSpy).toHaveBeenCalledWith({
+        scope: 'MAINTENANCE',
         period: '30d',
         lang: 'ar',
         promptVersion: AI_INSIGHTS_PROMPT_VERSION,
       });
       expect(findOneAndUpdateSpy).toHaveBeenCalledWith(
-        { period: '30d', lang: 'ar' },
+        { scope: 'MAINTENANCE', period: '30d', lang: 'ar' },
         expect.objectContaining({
           $set: expect.objectContaining({
+            scope: 'MAINTENANCE',
             period: '30d',
             lang: 'ar',
             promptVersion: AI_INSIGHTS_PROMPT_VERSION,
@@ -170,7 +165,6 @@ describe('Phase 7: AI in the current language', () => {
         expect.anything(),
       );
 
-      vi.restoreAllMocks();
     });
   });
 
@@ -213,7 +207,6 @@ describe('Phase 7: AI in the current language', () => {
         }),
       );
 
-      vi.restoreAllMocks();
     });
 
     it('maps legacy aiSummary to en on read for backward compatibility', async () => {
@@ -239,7 +232,6 @@ describe('Phase 7: AI in the current language', () => {
         }),
       );
 
-      vi.restoreAllMocks();
     });
   });
 
@@ -283,7 +275,6 @@ describe('Phase 7: AI in the current language', () => {
       });
       expect(serializedEn?.aiSummary?.text).toBe('Maintenance summary');
 
-      vi.restoreAllMocks();
     });
 
     it('maps legacy aiSummary to en during serialization when lang is en', async () => {
@@ -322,7 +313,6 @@ describe('Phase 7: AI in the current language', () => {
       });
       expect(serializedAr?.aiSummary).toBeUndefined();
 
-      vi.restoreAllMocks();
     });
   });
 });
