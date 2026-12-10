@@ -1,6 +1,7 @@
 import cors, { type CorsOptions } from 'cors';
 import express from 'express';
 import helmet from 'helmet';
+import { connectToDatabase } from './config/db';
 import { env } from './config/env';
 import { errorHandler, notFoundHandler } from './shared/middleware/errorHandler';
 import { languageMiddleware } from './shared/middleware/language';
@@ -37,6 +38,19 @@ app.use(languageMiddleware);
 app.get('/health', (_req, res) => {
   res.status(200).json({ status: 'ok', maintenance: env.MAINTENANCE_MODE });
 });
+
+// Serverless (Vercel) has no boot step that connects to MongoDB before
+// listening, so connect lazily on the first request and reuse the cached
+// connection across warm invocations. Local dev and tests manage their own
+// connection in server.ts / test setup, so this only runs on Vercel.
+if (process.env.VERCEL) {
+  app.use((_req, _res, next) => {
+    connectToDatabase().then(
+      () => next(),
+      (error: unknown) => next(error),
+    );
+  });
+}
 
 // Local development fallback for image uploads when Cloudinary is not configured.
 if (!env.IS_PRODUCTION && !env.CLOUDINARY_CONFIGURED) {

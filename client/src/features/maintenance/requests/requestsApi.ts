@@ -1,4 +1,5 @@
 import { api } from '@/lib/api';
+import { compressImagesForUpload } from '@/lib/imageCompression';
 import { toQueryString } from '@/lib/queryString';
 import type { PaginatedResponse } from '@/types/api';
 import type {
@@ -9,7 +10,7 @@ import type {
   ReviewRequestResponse,
 } from '@/types/maintenance';
 
-function toFormData(input: CreateRequestInput): FormData {
+async function toFormData(input: CreateRequestInput): Promise<FormData> {
   const formData = new FormData();
   formData.append('title', input.title);
   formData.append('description', input.description);
@@ -21,13 +22,19 @@ function toFormData(input: CreateRequestInput): FormData {
     formData.append('equipmentDescription', input.equipmentDescription);
   }
 
-  input.images.forEach((image) => formData.append('images', image));
+  // Compress before upload so a full 3-image request stays under
+  // Vercel's ~4.5MB request-body limit.
+  const images = await compressImagesForUpload(input.images);
+  images.forEach((image) => formData.append('images', image));
   return formData;
 }
 
 export const requestsApi = {
-  create(input: CreateRequestInput): Promise<{ request: MaintenanceRequestRecord }> {
-    return api.post<{ request: MaintenanceRequestRecord }>('/maintenance/requests', toFormData(input));
+  async create(input: CreateRequestInput): Promise<{ request: MaintenanceRequestRecord }> {
+    return api.post<{ request: MaintenanceRequestRecord }>(
+      '/maintenance/requests',
+      await toFormData(input),
+    );
   },
   list(params: ListRequestsParams = {}): Promise<PaginatedResponse<MaintenanceRequestRecord>> {
     return api.get<PaginatedResponse<MaintenanceRequestRecord>>(
