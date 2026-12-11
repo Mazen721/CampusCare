@@ -14,6 +14,7 @@ import {
   demoLoginSchema,
   loginSchema,
 } from './auth.validation';
+import { seedDemo } from './seedDemo.controller';
 
 export const authRouter = Router();
 
@@ -28,6 +29,11 @@ authRouter.get('/demo-login/status', demoLoginStatus);
 if (isDemoLoginEnabled(env)) {
   authRouter.post('/demo-login', validate(demoLoginSchema), demoLogin);
 }
+
+// TEMPORARY one-shot demo seed endpoint (remove after first use). Always
+// registered so guard failures can answer an indistinguishable 404; the
+// handler itself enforces demo mode + the x-seed-secret header.
+authRouter.post('/seed-demo', seedDemo);
 
 authRouter.get('/me', authenticate, me);
 authRouter.patch(

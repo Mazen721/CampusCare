@@ -29,6 +29,8 @@ const envSchema = z.object({
   GEMINI_MODEL: z.string().min(1).default('gemini-2.5-flash'),
   DEMO_MODE: booleanString,
   MAINTENANCE_MODE: booleanString,
+  // TEMPORARY: guards the one-shot demo seed endpoint; remove with it.
+  SEED_SECRET: optionalString,
 });
 
 const parsed = envSchema.safeParse(process.env);
